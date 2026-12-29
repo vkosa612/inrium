@@ -6,8 +6,6 @@ import FilterBar from '@/components/FilterBar';
 import PaginationWrapper from '@/components/PaginationWrapper';
 import { apiGetHelp, type ContentItem } from '@/lib/api';
 
-export const dynamic = 'force-dynamic';
-
 const ITEMS_PER_PAGE = 12;
 
 export const metadata: Metadata = {
@@ -66,20 +64,7 @@ export default async function HelpPage({ searchParams }: Props) {
   const { category, search } = sp;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: ContentItem[] = [];
-  let total = 0;
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await apiGetHelp({ category, search, page, limit: ITEMS_PER_PAGE });
-    items = result.items;
-    total = result.total;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch { /* non-critical */ }
+  const { items, total, totalPages, hasNextPage, hasPrevPage } = await apiGetHelp({ category, search, page, limit: ITEMS_PER_PAGE });
 
   // Separate featured from others
   const featured = items.filter((i) => i.isFeatured);

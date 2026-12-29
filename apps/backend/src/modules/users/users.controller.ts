@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -13,6 +14,7 @@ import { UsersService } from './users.service';
 
 @ApiTags('users')
 @ApiBearerAuth()
+@RefreshesPages('users')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -24,12 +26,15 @@ export class UsersController {
   }
 
   @Post('me/change-password')
+  @RefreshesPages()
   @ApiOperation({ summary: 'Change password and revoke all refresh sessions' })
   changePassword(@CurrentUser() user: UserPublic, @Body() dto: ChangePasswordDto) {
     return this.usersService.changePassword(user.id, dto);
   }
 
   @Post('me/delete-account')
+  // Разом з акаунтом каскадно зникають його ігри та заявки.
+  @RefreshesPages('users', 'games', 'content')
   @ApiOperation({ summary: 'Permanently delete own account (hard delete)' })
   deleteAccount(@CurrentUser() user: UserPublic, @Body() dto: DeleteAccountDto) {
     return this.usersService.deleteAccount(user.id, dto);

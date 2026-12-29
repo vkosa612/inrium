@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { resolveMediaUrl } from '@/lib/api';
+import { publicData } from '@/lib/cache-tags';
 import { apiFetch } from '@/lib/http';
 
 export const SIDE_BACKGROUND_FITS = ['COVER', 'CONTAIN', 'REPEAT'] as const;
@@ -38,7 +39,7 @@ export function parseSiteAppearance(value: unknown): SiteAppearance {
 
 export async function loadSiteAppearance(): Promise<SiteAppearance> {
   try {
-    return parseSiteAppearance(await apiFetch<SiteAppearance>('/site-appearance', { cache: 'no-store' }));
+    return parseSiteAppearance(await apiFetch<SiteAppearance>('/site-appearance', publicData(['appearance'])));
   } catch {
     return DEFAULT_SITE_APPEARANCE;
   }

@@ -11,6 +11,7 @@ import {
   apiUploadFile,
   invalidateCsrfToken,
 } from './http';
+import { publicData, type CacheTag } from './cache-tags';
 
 export { ApiRequestError, apiFetchAuth };
 
@@ -89,15 +90,15 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 
 export async function fetchContent(query: ContentQuery = {}): Promise<ContentList> {
   const qs = buildQuery(query as Record<string, string | number | undefined>);
-  return apiFetch<ContentList>(`/content${qs}`, { cache: 'no-store' });
+  return apiFetch<ContentList>(`/content${qs}`, publicData(['content', 'users'], { store: !query.search }));
 }
 
 export async function fetchFeatured(): Promise<ContentItem[]> {
-  return apiFetch<ContentItem[]>('/content/featured', { cache: 'no-store' });
+  return apiFetch<ContentItem[]>('/content/featured', publicData(['content', 'users']));
 }
 
 export async function fetchContentBySlug(slug: string): Promise<ContentItemFull> {
-  return apiFetch<ContentItemFull>(`/content/${slug}`, { cache: 'no-store' });
+  return apiFetch<ContentItemFull>(`/content/${slug}`, publicData(['content', 'users']));
 }
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
@@ -464,11 +465,11 @@ export type UpdateSystemPayload = Partial<CreateSystemPayload>;
 
 export async function apiGetSystems(query: { search?: string; genre?: string; complexity?: string; tag?: string; page?: number; limit?: number } = {}): Promise<SystemList> {
   const qs = buildQuery(query as Record<string, string | number | undefined>);
-  return apiFetch<SystemList>(`/systems${qs}`, { cache: 'no-store' });
+  return apiFetch<SystemList>(`/systems${qs}`, publicData(['systems'], { store: !query.search }));
 }
 
 export async function apiGetSystemBySlug(slug: string): Promise<GameSystemFull> {
-  return apiFetch<GameSystemFull>(`/systems/${slug}`, { cache: 'no-store' });
+  return apiFetch<GameSystemFull>(`/systems/${slug}`, publicData(['systems']));
 }
 
 export async function apiGetAdminSystemsList(query: { status?: ContentStatus; search?: string; page?: number } = {}): Promise<SystemList> {
@@ -534,11 +535,11 @@ export interface HomePageBlock {
 }
 
 export async function apiGetHomeBlocks(): Promise<HomePageBlock[]> {
-  return apiFetch<HomePageBlock[]>('/home-blocks', { cache: 'no-store' });
+  return apiFetch<HomePageBlock[]>('/home-blocks', publicData(['home']));
 }
 
 export async function apiGetHome(): Promise<HomeData> {
-  return apiFetch<HomeData>('/home', { cache: 'no-store' });
+  return apiFetch<HomeData>('/home', publicData(['home', 'content', 'systems', 'games', 'communities', 'users']));
 }
 
 export interface HomeBannerData {
@@ -625,7 +626,7 @@ export interface HomeBannerSlideAdmin extends HomeBannerSlidePublic {
 
 /** Опубліковані видимі слайди головної. */
 export async function apiGetHomeBannerSlides(): Promise<HomeBannerSlidePublic[]> {
-  return apiFetch<HomeBannerSlidePublic[]>('/home-banner', { cache: 'no-store' });
+  return apiFetch<HomeBannerSlidePublic[]>('/home-banner', publicData(['home']));
 }
 
 export async function apiListHomeBannerSlides(): Promise<HomeBannerSlideAdmin[]> {
@@ -694,11 +695,11 @@ export async function apiGetHelp(
   query: { category?: string; tag?: string; search?: string; page?: number; limit?: number } = {},
 ): Promise<HelpList> {
   const qs = buildQuery({ ...query, type: 'HELP_PAGE' } as Record<string, string | number | undefined>);
-  return apiFetch<HelpList>(`/help${qs}`, { cache: 'no-store' });
+  return apiFetch<HelpList>(`/help${qs}`, publicData(['content', 'users'], { store: !query.search }));
 }
 
 export async function apiGetHelpBySlug(slug: string): Promise<ContentItemFull> {
-  return apiFetch<ContentItemFull>(`/help/${slug}`, { cache: 'no-store' });
+  return apiFetch<ContentItemFull>(`/help/${slug}`, publicData(['content', 'users']));
 }
 
 // ─── Sitemap ──────────────────────────────────────────────────────────────────
@@ -712,7 +713,9 @@ export interface SitemapData {
 }
 
 export async function apiGetSitemap(): Promise<SitemapData> {
-  return apiFetch<SitemapData>('/sitemap', { next: { revalidate: 3600 } });
+  return apiFetch<SitemapData>('/sitemap', {
+    next: { revalidate: 3600, tags: ['content', 'systems', 'games', 'communities'] satisfies CacheTag[] },
+  });
 }
 
 // ─── Games ────────────────────────────────────────────────────────────────────
@@ -759,11 +762,11 @@ export async function apiGetGames(
   query: { status?: string; gameSystemId?: string; search?: string; page?: number; limit?: number } = {},
 ): Promise<GameList> {
   const qs = buildQuery(query);
-  return apiFetch<GameList>(`/games${qs}`, { cache: 'no-store' });
+  return apiFetch<GameList>(`/games${qs}`, publicData(['games', 'users', 'systems'], { store: !query.search }));
 }
 
 export async function apiGetGameBySlug(slug: string): Promise<GameDetail> {
-  return apiFetch<GameDetail>(`/games/${slug}`, { cache: 'no-store' });
+  return apiFetch<GameDetail>(`/games/${slug}`, publicData(['games', 'users', 'systems']));
 }
 
 export async function apiApplyToGame(gameId: string, message?: string): Promise<GameApplication> {
@@ -890,7 +893,7 @@ export interface PublicUserProfile {
 }
 
 export async function apiGetPublicUser(id: string): Promise<PublicUserProfile> {
-  return apiFetch<PublicUserProfile>(`/users/${id}`, { cache: 'no-store' });
+  return apiFetch<PublicUserProfile>(`/users/${id}`, publicData(['users']));
 }
 
 // ─── Communities ──────────────────────────────────────────────────────────────
@@ -917,11 +920,11 @@ export async function apiGetCommunities(
   query: { search?: string; page?: number; limit?: number } = {},
 ): Promise<CommunityList> {
   const qs = buildQuery(query);
-  return apiFetch<CommunityList>(`/communities${qs}`, { cache: 'no-store' });
+  return apiFetch<CommunityList>(`/communities${qs}`, publicData(['communities'], { store: !query.search }));
 }
 
 export async function apiGetCommunityBySlug(slug: string): Promise<Community> {
-  return apiFetch<Community>(`/communities/${slug}`, { cache: 'no-store' });
+  return apiFetch<Community>(`/communities/${slug}`, publicData(['communities']));
 }
 
 // ─── Admin users ──────────────────────────────────────────────────────────────

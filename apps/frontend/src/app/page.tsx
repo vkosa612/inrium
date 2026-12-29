@@ -8,6 +8,7 @@ import BannerSlider from '@/components/banner/BannerSlider';
 import Icon from '@/components/Icon';
 import { CommunityCard, ContentCard, FeedItem, GameCard, ListItem, SystemCard } from '@/components/home/HomeCards';
 import { isSparseBannerDocument } from '@/lib/banner-document';
+import { IS_BUILD } from '@/lib/cache-tags';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
 import type { HeroMedia } from '@/components/banner/EditorialHero';
 import {
@@ -20,7 +21,7 @@ import {
   type HomePageBlock,
 } from '@/lib/api';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'INRIUM — платформа для настільних рольових ігор',
@@ -80,7 +81,8 @@ function Feed({ items }: { items: ContentItem[] }) {
 
 export default async function HomePage() {
   const [data, blocks, slides] = await Promise.all([
-    apiGetHome().catch(() => null),
+    // Збірка йде без API. У роботі збій не ховаємо: інакше порожня головна замінила б збережену.
+    IS_BUILD ? null : apiGetHome(),
     apiGetHomeBlocks().catch(() => DEFAULT_HOME_BLOCKS),
     apiGetHomeBannerSlides().catch(() => []),
   ]);

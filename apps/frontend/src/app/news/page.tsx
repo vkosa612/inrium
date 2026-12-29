@@ -8,8 +8,6 @@ import { fetchContent, resolveMediaUrl, type ContentItem } from '@/lib/api';
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
 
-export const dynamic = 'force-dynamic';
-
 const ITEMS_PER_PAGE = 10;
 
 export const metadata: Metadata = {
@@ -71,20 +69,7 @@ export default async function NewsPage({ searchParams }: Props) {
   const { category, tag, search } = sp;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: ContentItem[] = [];
-  let total = 0;
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await fetchContent({ type: 'NEWS', limit: ITEMS_PER_PAGE, page, category, tag, search });
-    items = result.items;
-    total = result.total;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch { /* non-critical */ }
+  const { items, total, totalPages, hasNextPage, hasPrevPage } = await fetchContent({ type: 'NEWS', limit: ITEMS_PER_PAGE, page, category, tag, search });
 
   const activeFilters: Record<string, string | undefined> = { category, tag, search };
 

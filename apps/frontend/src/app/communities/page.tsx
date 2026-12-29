@@ -3,11 +3,9 @@ import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import PaginationWrapper from '@/components/PaginationWrapper';
-import { apiGetCommunities, resolveMediaUrl, type Community } from '@/lib/api';
+import { apiGetCommunities, resolveMediaUrl } from '@/lib/api';
 import CoverImage from '@/components/CoverImage';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
-
-export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Спільноти — INRIUM',
@@ -22,20 +20,7 @@ export default async function CommunitiesPage({ searchParams }: Props) {
   const sp = await searchParams;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: Community[] = [];
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await apiGetCommunities({ search: sp.search, page, limit: 12 });
-    items = result.items;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch {
-    /* non-critical */
-  }
+  const { items, totalPages, hasNextPage, hasPrevPage } = await apiGetCommunities({ search: sp.search, page, limit: 12 });
 
   return (
     <>

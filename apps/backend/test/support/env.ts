@@ -33,6 +33,8 @@ export const BASE_TEST_ENV: Record<string, string> = {
   SWAGGER_ENABLED: 'false',
   THROTTLE_TTL: '60000',
   THROTTLE_LIMIT: '100000',
+  INTERNAL_API_SECRET: 'test-internal-secret-0123456789abcdef',
+  FRONTEND_INTERNAL_URL: '',
   SMTP_HOST: '',
   SMTP_FROM: '',
   BACKEND_PORT: '0',

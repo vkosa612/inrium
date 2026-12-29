@@ -16,6 +16,8 @@ import { UserRole } from '@prisma/client';
 import type { FastifyRequest } from 'fastify';
 import { SkipResponseWrap } from '../../common/decorators/skip-response-wrap.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AccountLimit } from '../../common/security/account-limit.guard';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { UserPublic } from '../auth/types/auth-response.type';
@@ -27,6 +29,7 @@ import { UpdateGameDto } from './dto/update-game.dto';
 import { GamesService } from './games.service';
 
 @ApiTags('games')
+@RefreshesPages('games')
 @Controller('games')
 export class GamesController {
   constructor(private readonly gamesService: GamesService) {}
@@ -77,6 +80,7 @@ export class GamesController {
   }
 
   @Post()
+  @AccountLimit('create-game', 10)
   @ApiBearerAuth()
   @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Create game session' })
@@ -107,6 +111,7 @@ export class GamesController {
   }
 
   @Post(':id/cover')
+  @AccountLimit('upload', 20)
   @ApiBearerAuth()
   @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Upload cover image for own game (GM owner or ADMIN)' })
@@ -127,6 +132,8 @@ export class GamesController {
   }
 
   @Post(':id/apply')
+  @AccountLimit('apply', 10)
+  @RefreshesPages()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Apply to join a game' })
   apply(
@@ -150,6 +157,7 @@ export class GamesController {
   }
 
   @Patch(':id/applications/:appId/reject')
+  @RefreshesPages()
   @ApiBearerAuth()
   @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Reject application' })
@@ -162,6 +170,7 @@ export class GamesController {
   }
 
   @Patch(':id/applications/:appId/cancel')
+  @RefreshesPages()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cancel own application' })
   cancel(

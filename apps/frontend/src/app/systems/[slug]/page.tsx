@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
@@ -8,8 +7,11 @@ import BookmarkButton from '@/components/BookmarkButton';
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
 import { SITE_URL } from '@/lib/site-config';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 const BASE_URL = SITE_URL;
 
@@ -52,12 +54,7 @@ interface Props {
 export default async function SystemDetailPage({ params }: Props) {
   const { slug } = await params;
 
-  let system;
-  try {
-    system = await apiGetSystemBySlug(slug);
-  } catch {
-    notFound();
-  }
+  const system = await orNotFound(apiGetSystemBySlug(slug));
 
   const complexityColor = COMPLEXITY_COLOR[system.complexity ?? ''] ?? '#6b7280';
 

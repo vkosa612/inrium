@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { envValidationSchema } from './config/env.validation';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+import { PageCacheService } from './common/page-cache/page-cache.service';
+import { RefreshesPagesInterceptor } from './common/page-cache/refreshes-pages';
+import { AccountLimitGuard } from './common/security/account-limit.guard';
+import { AppThrottlerGuard } from './common/security/app-throttler.guard';
 import { CsrfGuard } from './common/security/csrf.guard';
 import { SecurityModule } from './common/security/security.module';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
@@ -44,7 +48,7 @@ import { PrismaModule } from './prisma/prisma.module';
         throttlers: [
           {
             ttl: config.get<number>('THROTTLE_TTL', 60000),
-            limit: config.get<number>('THROTTLE_LIMIT', 100),
+            limit: config.get<number>('THROTTLE_LIMIT', 300),
           },
         ],
       }),
@@ -77,9 +81,12 @@ import { PrismaModule } from './prisma/prisma.module';
       useFactory: (reflector: Reflector) => new ResponseInterceptor(reflector),
       inject: [Reflector],
     },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    PageCacheService,
+    { provide: APP_INTERCEPTOR, useClass: RefreshesPagesInterceptor },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: AccountLimitGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })

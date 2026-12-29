@@ -98,8 +98,14 @@ describe('секції головної', () => {
     expect(await page()).not.toContain('home-section__title');
   });
 
-  it('API недоступний → стандартні секції та заглушка банера', async () => {
-    for (const fn of [api.home, api.blocks, api.banner]) fn.mockRejectedValue(new Error('down'));
+  it('API недоступний → помилка, а не порожня головна в кеші', async () => {
+    api.home.mockRejectedValue(new Error('down'));
+    await expect(page()).rejects.toThrow('down');
+  });
+
+  it('недоступні лише налаштування → стандартні секції та заглушка банера', async () => {
+    api.home.mockResolvedValue(emptyHome);
+    for (const fn of [api.blocks, api.banner]) fn.mockRejectedValue(new Error('down'));
     const html = await page();
     expect(html).toContain('Оголошень про ігри поки немає');
     expect(html).toContain('home-banner-fallback');

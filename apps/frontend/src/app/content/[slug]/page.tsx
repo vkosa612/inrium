@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
@@ -9,8 +8,11 @@ import { fetchContentBySlug, fetchContent, resolveAbsoluteMediaUrl, resolveMedia
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
 import { SITE_URL } from '@/lib/site-config';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 const BASE_URL = SITE_URL;
 
@@ -63,12 +65,7 @@ interface Props {
 export default async function ContentSlugPage({ params }: Props) {
   const { slug } = await params;
 
-  let item;
-  try {
-    item = await fetchContentBySlug(slug);
-  } catch {
-    notFound();
-  }
+  const item = await orNotFound(fetchContentBySlug(slug));
 
   // Related: same type, exclude current
   let related: Awaited<ReturnType<typeof fetchContent>>['items'] = [];

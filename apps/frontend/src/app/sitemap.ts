@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { apiGetSitemap } from '@/lib/api';
+import { IS_BUILD } from '@/lib/cache-tags';
 import { SITE_URL } from '@/lib/site-config';
 
 const BASE_URL = SITE_URL;
@@ -20,53 +21,52 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/terms`, changeFrequency: 'yearly', priority: 0.3 },
   ];
 
-  try {
-    const data = await apiGetSitemap();
+  // Збій не ховаємо: інакше неповна карта сайту лишилась би в кеші на годину.
+  if (IS_BUILD) return staticPages;
 
-    const contentUrls: MetadataRoute.Sitemap = data.content.map((c) => ({
-      url: `${BASE_URL}/content/${c.slug}`,
-      lastModified: new Date(c.updatedAt),
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    }));
+  const data = await apiGetSitemap();
 
-    const helpUrls: MetadataRoute.Sitemap = data.help.map((h) => ({
-      url: `${BASE_URL}/help/${h.slug}`,
-      lastModified: new Date(h.updatedAt),
-      changeFrequency: 'monthly',
-      priority: 0.6,
-    }));
+  const contentUrls: MetadataRoute.Sitemap = data.content.map((c) => ({
+    url: `${BASE_URL}/content/${c.slug}`,
+    lastModified: new Date(c.updatedAt),
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  }));
 
-    const systemUrls: MetadataRoute.Sitemap = data.systems.map((s) => ({
-      url: `${BASE_URL}/systems/${s.slug}`,
-      lastModified: new Date(s.updatedAt),
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    }));
+  const helpUrls: MetadataRoute.Sitemap = data.help.map((h) => ({
+    url: `${BASE_URL}/help/${h.slug}`,
+    lastModified: new Date(h.updatedAt),
+    changeFrequency: 'monthly',
+    priority: 0.6,
+  }));
 
-    const gameUrls: MetadataRoute.Sitemap = (data.games ?? []).map((g) => ({
-      url: `${BASE_URL}/games/${g.slug}`,
-      lastModified: new Date(g.updatedAt),
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    }));
+  const systemUrls: MetadataRoute.Sitemap = data.systems.map((s) => ({
+    url: `${BASE_URL}/systems/${s.slug}`,
+    lastModified: new Date(s.updatedAt),
+    changeFrequency: 'monthly',
+    priority: 0.8,
+  }));
 
-    const communityUrls: MetadataRoute.Sitemap = (data.communities ?? []).map((c) => ({
-      url: `${BASE_URL}/communities/${c.slug}`,
-      lastModified: new Date(c.updatedAt),
-      changeFrequency: 'monthly',
-      priority: 0.7,
-    }));
+  const gameUrls: MetadataRoute.Sitemap = (data.games ?? []).map((g) => ({
+    url: `${BASE_URL}/games/${g.slug}`,
+    lastModified: new Date(g.updatedAt),
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  }));
 
-    return [
-      ...staticPages,
-      ...contentUrls,
-      ...helpUrls,
-      ...systemUrls,
-      ...gameUrls,
-      ...communityUrls,
-    ];
-  } catch {
-    return staticPages;
-  }
+  const communityUrls: MetadataRoute.Sitemap = (data.communities ?? []).map((c) => ({
+    url: `${BASE_URL}/communities/${c.slug}`,
+    lastModified: new Date(c.updatedAt),
+    changeFrequency: 'monthly',
+    priority: 0.7,
+  }));
+
+  return [
+    ...staticPages,
+    ...contentUrls,
+    ...helpUrls,
+    ...systemUrls,
+    ...gameUrls,
+    ...communityUrls,
+  ];
 }

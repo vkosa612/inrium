@@ -8,8 +8,6 @@ import { apiGetSystems, resolveMediaUrl, type GameSystem } from '@/lib/api';
 import CoverImage from '@/components/CoverImage';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
 
-export const dynamic = 'force-dynamic';
-
 const ITEMS_PER_PAGE = 12;
 
 export const metadata: Metadata = {
@@ -88,20 +86,7 @@ export default async function SystemsPage({ searchParams }: Props) {
   const { genre, complexity, tag, search } = sp;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let systems: GameSystem[] = [];
-  let total = 0;
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await apiGetSystems({ genre, complexity, tag, search, page, limit: ITEMS_PER_PAGE });
-    systems = result.items;
-    total = result.total;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch { /* non-critical */ }
+  const { items: systems, total, totalPages, hasNextPage, hasPrevPage } = await apiGetSystems({ genre, complexity, tag, search, page, limit: ITEMS_PER_PAGE });
 
   const activeFilters: Record<string, string | undefined> = { genre, complexity, tag, search };
 

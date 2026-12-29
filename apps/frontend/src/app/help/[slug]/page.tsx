@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
@@ -7,8 +6,11 @@ import MarkdownContent from '@/components/MarkdownContent';
 import BookmarkButton from '@/components/BookmarkButton';
 import { apiGetHelpBySlug, apiGetHelp } from '@/lib/api';
 import { SITE_URL } from '@/lib/site-config';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 const BASE_URL = SITE_URL;
 
@@ -46,12 +48,7 @@ interface Props {
 export default async function HelpSlugPage({ params }: Props) {
   const { slug } = await params;
 
-  let item;
-  try {
-    item = await apiGetHelpBySlug(slug);
-  } catch {
-    notFound();
-  }
+  const item = await orNotFound(apiGetHelpBySlug(slug));
 
   // Related help by category (same category, exclude current)
   let related: Awaited<ReturnType<typeof apiGetHelp>>['items'] = [];

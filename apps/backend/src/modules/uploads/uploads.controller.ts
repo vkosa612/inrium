@@ -2,6 +2,7 @@ import { Controller, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import type { FastifyRequest } from 'fastify';
+import { AccountLimit } from '../../common/security/account-limit.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { readUploadedFile } from './read-upload';
 import { UploadsService } from './uploads.service';
@@ -14,6 +15,7 @@ export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
   @Post('image')
+  @AccountLimit('upload', 20)
   @ApiOperation({ summary: 'Upload cover image (ADMIN/EDITOR only)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({

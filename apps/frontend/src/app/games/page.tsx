@@ -8,8 +8,6 @@ import { formatApprovedPlayerNames, recruitmentStatusLabel } from '@/lib/game-la
 import CoverImage from '@/components/CoverImage';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
 
-export const dynamic = 'force-dynamic';
-
 const ITEMS_PER_PAGE = 12;
 
 export const metadata: Metadata = {
@@ -125,20 +123,7 @@ export default async function GamesPage({ searchParams }: Props) {
   const search = sp.search;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: GameListItem[] = [];
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await apiGetGames({ search, page, limit: ITEMS_PER_PAGE });
-    items = result.items;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch {
-    /* non-critical */
-  }
+  const { items, totalPages, hasNextPage, hasPrevPage } = await apiGetGames({ search, page, limit: ITEMS_PER_PAGE });
 
   return (
     <>
