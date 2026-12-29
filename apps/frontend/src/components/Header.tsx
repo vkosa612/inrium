@@ -7,8 +7,10 @@ import Avatar from '@/components/Avatar';
 import BrandLogo from '@/components/BrandLogo';
 import Icon from '@/components/Icon';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import { useNotifications } from '@/context/NotificationsContext';
 import { useAuth } from '@/context/AuthContext';
 import { roleLabel } from '@/lib/labels';
+import { unreadBadge } from '@/lib/notifications';
 import { canCreateGames, isActivePath, MAIN_NAV, userMenuLinks } from '@/lib/navigation';
 
 /** Має збігатися з медіазапитом у styles/chrome.css. */
@@ -21,6 +23,7 @@ interface HeaderProps {
 
 export default function Header({ overlay = false }: HeaderProps) {
   const { user, isLoading, logout } = useAuth();
+  const { unread } = useNotifications();
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -145,6 +148,17 @@ export default function Header({ overlay = false }: HeaderProps) {
 
         <div className="site-header__actions">
           <Link href="/search" onClick={closeMenus} aria-label="Пошук" className="icon-btn"><Icon name="search" /></Link>
+          {user && (
+            <Link
+              href="/my/notifications"
+              onClick={closeMenus}
+              aria-label={unread ? `Сповіщення, непрочитаних: ${unread}` : 'Сповіщення'}
+              className="icon-btn bell"
+            >
+              <Icon name="bell" />
+              {unread > 0 && <span aria-hidden="true" className="bell__count">{unreadBadge(unread)}</span>}
+            </Link>
+          )}
           <div className="site-header__desktop">
             <ThemeSwitcher />
           </div>

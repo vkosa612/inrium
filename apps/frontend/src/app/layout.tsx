@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
+import { NotificationsProvider } from '@/context/NotificationsContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { SITE_URL } from '@/lib/site-config';
 import { appearanceCssVars, loadSiteAppearance } from '@/lib/site-appearance';
@@ -31,8 +32,6 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-export const dynamic = 'force-dynamic';
-
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -48,7 +47,9 @@ export default async function RootLayout({
       <body>
         <ThemeProvider>
           <AuthProvider>
-            <div className="site-frame">{children}</div>
+            <NotificationsProvider>
+              <div className="site-frame">{children}</div>
+            </NotificationsProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

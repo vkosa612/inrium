@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AdminRouteShell from '@/components/admin/AdminRouteShell';
@@ -17,10 +18,6 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const ASSIGNABLE_ROLES: AuthUser['role'][] = ['PLAYER', 'GAME_MASTER', 'EDITOR', 'ADMIN'];
-
-function formatDate(d: string) {
-  return new Date(d).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 function formatApiError(err: unknown): string {
   const msg = err instanceof Error ? err.message : 'Помилка завантаження';
@@ -189,7 +186,7 @@ function AdminUsersContent() {
                   <span style={{ fontSize: 12, color: u.status === 'ACTIVE' ? '#10b981' : '#ef4444' }}>
                     {userStatusLabel(u.status)}
                   </span>
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatDate(u.createdAt)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatKyivDate(u.createdAt, 'short')}</span>
                   <select
                     value={u.role}
                     disabled={savingId === u.id || u.id === user.id}

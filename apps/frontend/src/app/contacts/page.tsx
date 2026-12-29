@@ -2,8 +2,6 @@ import type { Metadata } from 'next';
 import StaticInfoPage from '@/components/StaticInfoPage';
 import { CONTACTS, telegramHref } from '@/lib/site-config';
 
-export const dynamic = 'force-dynamic';
-
 export const metadata: Metadata = {
   title: 'Контакти — INRIUM',
   description: 'Звʼязок з командою INRIUM.',

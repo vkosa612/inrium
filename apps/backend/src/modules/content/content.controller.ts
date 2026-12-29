@@ -19,6 +19,7 @@ import {
 import { UserRole } from '@prisma/client';
 import { SkipResponseWrap } from '../../common/decorators/skip-response-wrap.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { UserPublic } from '../auth/types/auth-response.type';
@@ -29,6 +30,7 @@ import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
 
 @ApiTags('content')
+@RefreshesPages('content')
 @Controller('content')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}

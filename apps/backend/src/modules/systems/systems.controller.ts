@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { SkipResponseWrap } from '../../common/decorators/skip-response-wrap.decorator';
@@ -21,6 +22,7 @@ import { UpdateSystemDto } from './dto/update-system.dto';
 import { AdminSystemQueryDto, SystemQueryDto } from './dto/system-query.dto';
 
 @ApiTags('systems')
+@RefreshesPages('systems')
 @Controller('systems')
 export class SystemsController {
   constructor(private readonly systemsService: SystemsService) {}

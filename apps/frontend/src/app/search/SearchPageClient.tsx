@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import { apiSearch, type SearchResult } from '@/lib/api';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -40,7 +41,7 @@ function ResultCard({ result }: { result: SearchResult }) {
               {typeLabel}
             </span>
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {new Date(result.updatedAt).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {formatKyivDate(result.updatedAt, 'short')}
             </span>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 4, lineHeight: 1.35 }}>{result.title}</div>

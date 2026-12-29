@@ -9,6 +9,7 @@ export interface UserPublic {
   avatarUrl: string | null;
   bio: string | null;
   emailVerified?: boolean;
+  gameEmailsEnabled?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { SkipResponseWrap } from '../../common/decorators/skip-response-wrap.decorator';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateCommunityDto } from './dto/create-community.dto';
@@ -21,6 +22,7 @@ import { UpdateCommunityDto } from './dto/update-community.dto';
 import { CommunitiesService } from './communities.service';
 
 @ApiTags('communities')
+@RefreshesPages('communities')
 @Controller('communities')
 export class CommunitiesController {
   constructor(private readonly communitiesService: CommunitiesService) {}

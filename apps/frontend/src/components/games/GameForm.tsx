@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { fromKyivInput, toKyivInput } from '@inrium/shared';
+import VisitorTime from '@/components/VisitorTime';
 import MarkdownEditor from '@/components/MarkdownEditor';
 import ImageUpload from '@/components/ImageUpload';
 import {
@@ -10,19 +12,19 @@ import {
   apiUpdateGame,
   apiUploadGameCover,
   type CreateGamePayload,
-  type GameListItem,
+  type ManagedGame,
   type GameStatus,
 } from '@/lib/api';
-import { GAME_STATUS_LABEL, slugifyTitle, toDatetimeLocalValue } from '@/lib/game-labels';
+import { GAME_STATUS_LABEL, slugifyTitle } from '@/lib/game-labels';
 import { coverFocusFromEntity, coverFocusToPayload } from '@/lib/cover-focus';
 
+/** Скасування — окрема дія на сторінці «Мої ігри»: вона закриває заявки й незворотна. */
 const STATUS_OPTIONS: { value: GameStatus; label: string }[] = [
   { value: 'DRAFT', label: GAME_STATUS_LABEL.DRAFT },
   { value: 'OPEN', label: GAME_STATUS_LABEL.OPEN },
   { value: 'FULL', label: GAME_STATUS_LABEL.FULL },
   { value: 'IN_PROGRESS', label: GAME_STATUS_LABEL.IN_PROGRESS },
   { value: 'FINISHED', label: GAME_STATUS_LABEL.FINISHED },
-  { value: 'CANCELLED', label: GAME_STATUS_LABEL.CANCELLED },
 ];
 
 const inputStyle = {
@@ -48,12 +50,16 @@ const labelStyle = {
 };
 
 interface GameFormProps {
-  initial?: GameListItem;
+  initial?: ManagedGame;
 }
 
 export default function GameForm({ initial }: GameFormProps) {
   const router = useRouter();
   const isEdit = !!initial;
+  // Гру із заявками не можна сховати в чернетки: гравці втратили б її сторінку.
+  const statusOptions = STATUS_OPTIONS.filter(
+    (o) => o.value !== 'DRAFT' || !initial?.applicationCount || initial.status === 'DRAFT',
+  );
 
   const [title, setTitle] = useState(initial?.title ?? '');
   const [slug, setSlug] = useState(initial?.slug ?? '');
@@ -61,7 +67,7 @@ export default function GameForm({ initial }: GameFormProps) {
   const [description, setDescription] = useState(initial?.description ?? '');
   const [status, setStatus] = useState<GameStatus>((initial?.status as GameStatus) ?? 'DRAFT');
   const [maxPlayers, setMaxPlayers] = useState(initial?.maxPlayers?.toString() ?? '');
-  const [startsAt, setStartsAt] = useState(toDatetimeLocalValue(initial?.startsAt));
+  const [startsAt, setStartsAt] = useState(toKyivInput(initial?.startsAt));
   const [gameSystemId, setGameSystemId] = useState(initial?.gameSystem?.id ?? '');
   const [coverImageUrl, setCoverImageUrl] = useState(initial?.coverImageUrl ?? '');
   const [coverFocus, setCoverFocus] = useState(() => coverFocusFromEntity(initial));
@@ -89,7 +95,8 @@ export default function GameForm({ initial }: GameFormProps) {
       description: description.trim(),
       status,
       maxPlayers: maxPlayers ? parseInt(maxPlayers, 10) : undefined,
-      startsAt: startsAt ? new Date(startsAt).toISOString() : undefined,
+      // Незмінену дату не надсилаємо, щоб збереження інших полів не могло її зсунути; null прибирає дату.
+      startsAt: startsAt === toKyivInput(initial?.startsAt) ? undefined : fromKyivInput(startsAt),
       gameSystemId: gameSystemId || undefined,
       coverImageUrl: isEdit ? coverImageUrl.trim() : (coverImageUrl.trim() || undefined),
       ...coverFocusToPayload(coverFocus),
@@ -149,7 +156,7 @@ export default function GameForm({ initial }: GameFormProps) {
         <div>
           <label style={labelStyle}>Статус</label>
           <select style={inputStyle} value={status} onChange={(e) => setStatus(e.target.value as GameStatus)}>
-            {STATUS_OPTIONS.map((o) => (
+            {statusOptions.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
@@ -161,8 +168,9 @@ export default function GameForm({ initial }: GameFormProps) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <div>
-          <label style={labelStyle}>Дата і час</label>
-          <input style={inputStyle} type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+          <label htmlFor="game-starts-at" style={labelStyle}>Дата і час (за Києвом)</label>
+          <input id="game-starts-at" style={inputStyle} type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+          <VisitorTime value={fromKyivInput(startsAt)} />
         </div>
         <div>
           <label style={labelStyle}>Ігрова система</label>

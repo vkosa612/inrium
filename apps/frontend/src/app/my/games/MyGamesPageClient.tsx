@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { formatKyivDateTime } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import { apiDeleteGame, apiGetMyGames, type MyGameItem } from '@/lib/api';
-import { formatGameDate, GAME_STATUS_LABEL } from '@/lib/game-labels';
+import VisitorTime from '@/components/VisitorTime';
+import ReasonDialog from '@/components/games/ReasonDialog';
+import { apiCancelGame, apiDeleteGame, apiGetMyGames, type MyGameItem } from '@/lib/api';
+import { GAME_STATUS_LABEL } from '@/lib/game-labels';
 import { formatApiError } from '@/lib/formatApiError';
 
 export default function MyGamesPageClient() {
@@ -13,6 +16,8 @@ export default function MyGamesPageClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [cancelling, setCancelling] = useState<MyGameItem | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -31,7 +36,7 @@ export default function MyGamesPageClient() {
   }, [load]);
 
   async function handleDelete(id: string, title: string) {
-    if (!confirm(`Видалити гру «${title}»?`)) return;
+    if (!confirm(`Видалити гру «${title}»? Заявок на неї немає, відновити гру буде неможливо.`)) return;
     setDeletingId(id);
     try {
       await apiDeleteGame(id);
@@ -43,9 +48,26 @@ export default function MyGamesPageClient() {
     }
   }
 
+  const closeCancelDialog = useCallback(() => setCancelling(null), []);
+
   return (
     <>
       <Header />
+      {cancelling && (
+        <ReasonDialog
+          title={`Скасувати гру «${cancelling.title}»?`}
+          reasonHint="Причину побачать гравці у своїх заявках."
+          confirmLabel="Скасувати гру"
+          onConfirm={async (reason) => {
+            await apiCancelGame(cancelling.id, reason);
+            await load();
+          }}
+          onClose={closeCancelDialog}
+        >
+          Схвалених гравців: <strong>{cancelling.approvedCount}</strong>. Заявок без рішення:{' '}
+          <strong>{cancelling.pendingApplicationCount}</strong>, їх буде закрито. Знову відкрити гру не вийде.
+        </ReasonDialog>
+      )}
       <main style={{ maxWidth: 960, margin: '0 auto', padding: '32px 24px 80px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 28, flexWrap: 'wrap' }}>
           <div>
@@ -82,19 +104,24 @@ export default function MyGamesPageClient() {
               }}>
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-                    <Link href={`/games/${game.slug}`} style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}>
-                      {game.title}
-                    </Link>
+                    {game.status === 'CANCELLED' ? (
+                      <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>{game.title}</span>
+                    ) : (
+                      <Link href={`/games/${game.slug}`} style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}>
+                        {game.title}
+                      </Link>
+                    )}
                     <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 12, background: 'rgba(16,185,129,0.12)', color: 'var(--success)' }}>
                       {GAME_STATUS_LABEL[game.status] ?? game.status}
                     </span>
                   </div>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-                    {formatGameDate(game.startsAt)}
+                    {formatKyivDateTime(game.startsAt)}
                     {game.maxPlayers != null && ` · ${game.approvedCount}/${game.maxPlayers} гравців`}
                     {game.pendingApplicationCount > 0 && (
                       <span style={{ color: 'var(--accent-text)' }}> · {game.pendingApplicationCount} нових заявок</span>
                     )}
+                    <VisitorTime value={game.startsAt} />
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -104,18 +131,29 @@ export default function MyGamesPageClient() {
                   }}>
                     Заявки ({game.applicationCount})
                   </Link>
-                  <Link href={`/my/games/${game.id}/edit`} style={{
-                    padding: '8px 14px', borderRadius: 8, border: '1px solid var(--border)', color: 'var(--text-dim)',
-                    fontSize: 13, textDecoration: 'none',
-                  }}>
-                    Редагувати
-                  </Link>
-                  <button type="button" disabled={deletingId === game.id} onClick={() => void handleDelete(game.id, game.title)} style={{
-                    padding: '8px 14px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.3)',
-                    background: 'transparent', color: 'var(--danger)', fontSize: 13, cursor: deletingId === game.id ? 'wait' : 'pointer',
-                  }}>
-                    {deletingId === game.id ? '…' : 'Видалити'}
-                  </button>
+                  {game.status !== 'CANCELLED' && (
+                    <Link href={`/my/games/${game.id}/edit`} style={{
+                      padding: '8px 14px', borderRadius: 8, border: '1px solid var(--border)', color: 'var(--text-dim)',
+                      fontSize: 13, textDecoration: 'none',
+                    }}>
+                      Редагувати
+                    </Link>
+                  )}
+                  {game.applicationCount === 0 ? (
+                    <button type="button" disabled={deletingId === game.id} onClick={() => void handleDelete(game.id, game.title)} style={{
+                      padding: '8px 14px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.3)',
+                      background: 'transparent', color: 'var(--danger)', fontSize: 13, cursor: deletingId === game.id ? 'wait' : 'pointer',
+                    }}>
+                      {deletingId === game.id ? '…' : 'Видалити'}
+                    </button>
+                  ) : game.status !== 'CANCELLED' && game.status !== 'FINISHED' && (
+                    <button type="button" onClick={() => setCancelling(game)} style={{
+                      padding: '8px 14px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.3)',
+                      background: 'transparent', color: 'var(--danger)', fontSize: 13, cursor: 'pointer',
+                    }}>
+                      Скасувати гру
+                    </button>
+                  )}
                 </div>
               </article>
             ))}

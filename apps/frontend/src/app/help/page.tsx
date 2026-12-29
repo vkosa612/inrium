@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import FilterBar from '@/components/FilterBar';
 import PaginationWrapper from '@/components/PaginationWrapper';
 import { apiGetHelp, type ContentItem } from '@/lib/api';
-
-export const dynamic = 'force-dynamic';
 
 const ITEMS_PER_PAGE = 12;
 
@@ -19,11 +18,6 @@ export const metadata: Metadata = {
     type: 'website',
   },
 };
-
-function formatDate(d: string | null) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
-}
 
 function HelpCard({ item }: { item: ContentItem }) {
   return (
@@ -43,7 +37,7 @@ function HelpCard({ item }: { item: ContentItem }) {
               <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent-text)' }}>★ Рекомендовано</span>
             )}
             <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
-              {formatDate(item.publishedAt ?? item.createdAt)}
+              {formatKyivDate(item.publishedAt ?? item.createdAt)}
             </span>
           </div>
           <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', marginBottom: 5, lineHeight: 1.35 }}>{item.title}</h2>
@@ -66,20 +60,7 @@ export default async function HelpPage({ searchParams }: Props) {
   const { category, search } = sp;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: ContentItem[] = [];
-  let total = 0;
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await apiGetHelp({ category, search, page, limit: ITEMS_PER_PAGE });
-    items = result.items;
-    total = result.total;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch { /* non-critical */ }
+  const { items, total, totalPages, hasNextPage, hasPrevPage } = await apiGetHelp({ category, search, page, limit: ITEMS_PER_PAGE });
 
   // Separate featured from others
   const featured = items.filter((i) => i.isFeatured);

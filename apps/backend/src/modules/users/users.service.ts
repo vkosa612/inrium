@@ -5,8 +5,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { UserRole, UserStatus } from '@prisma/client';
+import { GameEventType, Prisma, UserRole, UserStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { GamesService } from '../games/games.service';
 import type { UserPublic } from '../auth/types/auth-response.type';
 import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { DeleteAccountDto } from './dto/delete-account.dto';
@@ -23,6 +24,7 @@ const USER_SELECT = {
   avatarUrl: true,
   bio: true,
   emailVerified: true,
+  gameEmailsEnabled: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -38,10 +40,13 @@ const PUBLIC_PROFILE_SELECT = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly games: GamesService,
+  ) {}
 
   async updateProfile(userId: string, dto: UpdateProfileDto): Promise<UserPublic> {
-    const data: Record<string, string | null> = {};
+    const data: Prisma.UserUpdateInput = {};
 
     if (dto.displayName !== undefined) data.displayName = dto.displayName.trim();
     if (dto.bio !== undefined) data.bio = dto.bio.trim() || null;
@@ -52,6 +57,8 @@ export class UsersService {
       }
       data.avatarUrl = url || null;
     }
+
+    if (typeof dto.gameEmailsEnabled === 'boolean') data.gameEmailsEnabled = dto.gameEmailsEnabled;
 
     if (Object.keys(data).length === 0) {
       throw new BadRequestException('Немає полів для оновлення');
@@ -103,7 +110,7 @@ export class UsersService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, role: true, passwordHash: true },
+      select: { passwordHash: true },
     });
     if (!user) throw new NotFoundException('Користувача не знайдено');
 
@@ -112,21 +119,65 @@ export class UsersService {
       throw new UnauthorizedException('Невірний поточний пароль');
     }
 
-    if (user.role === UserRole.ADMIN) {
-      const adminCount = await this.prisma.user.count({
-        where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
-      });
-      if (adminCount <= 1) {
-        throw new BadRequestException('Неможливо видалити останнього адміністратора.');
-      }
-    }
+    await this.prisma.$transaction(
+      async (tx) => {
+        // Видалення йдуть по одному: кожне блокує багато ігор, і два одночасні могли б чекати одне одного.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('delete-account'))`;
+        const [locked] = await tx.$queryRaw<Array<{ role: UserRole; status: UserStatus }>>`
+          SELECT role, status FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+        if (locked?.status !== UserStatus.ACTIVE) throw new NotFoundException('Користувача не знайдено');
 
-    await this.prisma.$transaction(async (tx) => {
-      // Сесії, закладки, заявки та ігри майстра — через onDelete: Cascade у schema.
-      await tx.user.delete({ where: { id: userId } });
-    });
+        if (locked.role === UserRole.ADMIN) {
+          const adminCount = await tx.user.count({
+            where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+          });
+          if (adminCount <= 1) {
+            throw new BadRequestException('Неможливо видалити останнього адміністратора.');
+          }
+        }
+
+        await this.games.releaseAccount(tx, userId);
+        await this.erasePersonalData(tx, userId);
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
 
     return { message: 'Акаунт видалено.' };
+  }
+
+  accountDeletionPreview(userId: string) {
+    return this.games.accountDeletionPreview(userId);
+  }
+
+  /** Рядок користувача лишається без персональних даних: на нього посилаються ігри та заявки інших людей. */
+  private async erasePersonalData(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.session.deleteMany({ where: { userId } });
+    await tx.bookmark.deleteMany({ where: { userId } });
+    await tx.notification.deleteMany({ where: { recipientId: userId } });
+    await tx.contentItem.updateMany({ where: { authorId: userId }, data: { authorId: null } });
+    await tx.gameApplication.updateMany({ where: { userId }, data: { message: null } });
+    await tx.gameEvent.updateMany({
+      where: { type: GameEventType.APPLICATION_SUBMITTED, application: { userId } },
+      data: { note: null },
+    });
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        // Домен .invalid зарезервований і не існує; справжня пошта звільняється для нової реєстрації.
+        email: `deleted-${userId}@deleted.invalid`,
+        displayName: 'Видалений користувач',
+        passwordHash: '!',
+        avatarUrl: null,
+        bio: null,
+        role: UserRole.PLAYER,
+        status: UserStatus.DELETED,
+        emailVerified: false,
+        emailVerificationToken: null,
+        emailVerificationExpiresAt: null,
+        passwordResetToken: null,
+        passwordResetExpiresAt: null,
+      },
+    });
   }
 
   async getPublicProfile(id: string) {
@@ -140,14 +191,16 @@ export class UsersService {
 
   async adminList(page = 1, limit = 20, search?: string) {
     const skip = (page - 1) * limit;
-    const where = search?.trim()
-      ? {
-          OR: [
-            { email: { contains: search.trim(), mode: 'insensitive' as const } },
-            { displayName: { contains: search.trim(), mode: 'insensitive' as const } },
-          ],
-        }
-      : undefined;
+    const term = search?.trim();
+    const where: Prisma.UserWhereInput = {
+      status: { not: UserStatus.DELETED },
+      ...(term && {
+        OR: [
+          { email: { contains: term, mode: 'insensitive' } },
+          { displayName: { contains: term, mode: 'insensitive' } },
+        ],
+      }),
+    };
 
     const [items, total] = await Promise.all([
       this.prisma.user.findMany({
@@ -170,7 +223,9 @@ export class UsersService {
 
   async adminUpdateRole(userId: string, role: UserRole): Promise<UserPublic> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('Користувача не знайдено');
+    if (!user || user.status === UserStatus.DELETED) {
+      throw new NotFoundException('Користувача не знайдено');
+    }
 
     return this.prisma.user.update({
       where: { id: userId },

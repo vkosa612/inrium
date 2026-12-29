@@ -93,6 +93,8 @@ describe('Контроль доступу (permission matrix + IDOR/BOLA)', () =
       { name: 'POST /home-banner/admin', method: 'POST', url: () => '/api/home-banner/admin', body: () => ({}), allowed: ['editor', 'admin'] },
       { name: 'GET /admin/stats', method: 'GET', url: () => '/api/admin/stats', allowed: ['editor', 'admin'] },
       { name: 'POST /content', method: 'POST', url: () => '/api/content', body: () => ({ title: 'Матеріал', type: 'NEWS', content: 'Текст' }), allowed: ['editor', 'admin'] },
+      { name: 'GET /users/me/deletion-preview', method: 'GET', url: () => '/api/users/me/deletion-preview', allowed: ['player', 'gm', 'editor', 'admin'] },
+      { name: 'POST /games/:id/cancel (власна гра)', method: 'POST', url: () => `/api/games/${ownGame.id}/cancel`, body: () => ({}), allowed: ['gm', 'admin'] },
       { name: 'GET /auth/me', method: 'GET', url: () => '/api/auth/me', allowed: ['player', 'gm', 'editor', 'admin'] },
       { name: 'GET /bookmarks', method: 'GET', url: () => '/api/bookmarks', allowed: ['player', 'gm', 'editor', 'admin'] },
       { name: 'GET /games/my/applications', method: 'GET', url: () => '/api/games/my/applications', allowed: ['player', 'gm', 'editor', 'admin'] },
@@ -196,6 +198,7 @@ describe('Контроль доступу (permission matrix + IDOR/BOLA)', () =
 
     it('видалення чужої гри → 403, гра існує', async () => {
       const res = await gmClient.delete(`/api/games/${foreignGame.id}`);
+      expect((await gmClient.post(`/api/games/${foreignGame.id}/cancel`, {})).status).toBe(403);
       expect(res.status).toBe(403);
       expect(await ctx.prisma.game.count({ where: { id: foreignGame.id } })).toBe(1);
     });
@@ -383,7 +386,7 @@ describe('Контроль доступу (permission matrix + IDOR/BOLA)', () =
       expect((await gmClient.get(`/api/games/by-id/${ownGame.id}`)).status).toBe(401);
     });
 
-    it('після видалення акаунта ігри майстра зникають, чужі дані цілі', async () => {
+    it('після видалення акаунта ігри майстра без заявок зникають, чужі дані цілі', async () => {
       const res = await gmClient.post('/api/users/me/delete-account', {
         password: 'TestPass123!',
         confirmation: 'ВИДАЛИТИ',

@@ -33,6 +33,7 @@ const USER_SELECT = {
   avatarUrl: true,
   bio: true,
   emailVerified: true,
+  gameEmailsEnabled: true,
   createdAt: true,
   updatedAt: true,
 } as const;

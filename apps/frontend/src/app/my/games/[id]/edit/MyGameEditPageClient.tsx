@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import GameForm from '@/components/games/GameForm';
-import { apiGetGameById, type GameListItem } from '@/lib/api';
+import { apiGetGameById, type ManagedGame } from '@/lib/api';
 import { formatApiError } from '@/lib/formatApiError';
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 }
 
 export default function MyGameEditPageClient({ id }: Props) {
-  const [game, setGame] = useState<GameListItem | null>(null);
+  const [game, setGame] = useState<ManagedGame | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -53,6 +53,11 @@ export default function MyGameEditPageClient({ id }: Props) {
               <Link href="/my/games" style={{ color: 'var(--success)', fontWeight: 600, textDecoration: 'none' }}>← Назад до моїх ігор</Link>
             </div>
           </div>
+        ) : game?.status === 'CANCELLED' ? (
+          <p style={{ color: 'var(--text-dim)' }}>
+            Гру скасовано, змінити її вже не можна.{' '}
+            <Link href="/my/games" style={{ color: 'var(--success)', fontWeight: 600, textDecoration: 'none' }}>Назад до моїх ігор</Link>
+          </p>
         ) : game ? (
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 16, padding: 32 }}>
             <GameForm initial={game} />

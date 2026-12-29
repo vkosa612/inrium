@@ -13,6 +13,7 @@ async function openHomeAs(page: Page, role: string | null) {
         })
       : route.fulfill({ status: 401, json: { success: false, error: { code: 'AUTH_REQUIRED', message: '' } } }),
   );
+  await page.route('**/api/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { count: 120 } } }));
   await page.goto('/');
 }
 

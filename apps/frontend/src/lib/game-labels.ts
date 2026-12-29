@@ -22,6 +22,7 @@ export const APPLICATION_STATUS_LABEL: Record<string, string> = {
   REJECTED: 'Відхилено',
   CANCELLED: 'Скасовано',
   REMOVED: 'Виключено майстром',
+  CLOSED: 'Закрито',
 };
 
 export const APPLICATION_STATUS_COLOR: Record<string, string> = {
@@ -30,6 +31,16 @@ export const APPLICATION_STATUS_COLOR: Record<string, string> = {
   REJECTED: '#ef4444',
   CANCELLED: '#6b7280',
   REMOVED: '#a855f7',
+  CLOSED: '#6b7280',
+};
+
+export const APPLICATION_EVENT_LABEL: Record<string, string> = {
+  APPLICATION_SUBMITTED: 'Заявку подано',
+  APPLICATION_WITHDRAWN: 'Заявку відкликано',
+  APPLICATION_APPROVED: 'Заявку схвалено',
+  APPLICATION_REJECTED: 'Заявку відхилено',
+  PLAYER_REMOVED: 'Гравця виключено',
+  APPLICATION_CLOSED: 'Заявку закрито без рішення',
 };
 
 export function recruitmentStatusLabel(status: string): string {
@@ -42,24 +53,6 @@ export function formatApprovedPlayerNames(names: string[], maxVisible = 3): stri
   if (names.length <= maxVisible) return names.join(', ');
   const visible = names.slice(0, maxVisible).join(', ');
   return `${visible}… +${names.length - maxVisible}`;
-}
-
-export function formatGameDate(d: string | null | undefined): string {
-  if (!d) return 'Дата уточнюється';
-  return new Date(d).toLocaleString('uk-UA', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-export function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function slugifyTitle(title: string): string {

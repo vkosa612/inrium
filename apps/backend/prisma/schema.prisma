@@ -64,6 +64,27 @@ enum GameApplicationStatus {
   REJECTED
   CANCELLED
   REMOVED
+  /// Гра закінчилася або скасована раніше, ніж майстер ухвалив рішення.
+  CLOSED
+}
+
+/// Події гри та заявок. Перенесення й скасування гри не мають applicationId.
+enum GameEventType {
+  APPLICATION_SUBMITTED
+  APPLICATION_APPROVED
+  APPLICATION_REJECTED
+  APPLICATION_WITHDRAWN
+  PLAYER_REMOVED
+  APPLICATION_CLOSED
+  GAME_RESCHEDULED
+  GAME_CANCELLED
+}
+
+enum GameEventActorRole {
+  PLAYER
+  MASTER
+  ADMIN
+  SYSTEM
 }
 
 enum BookmarkTargetType {
@@ -87,6 +108,8 @@ model User {
   bio       String?
 
   emailVerified              Boolean   @default(false)
+  /// Листи про ігри та заявки. На листи для входу й пароля не впливає.
+  gameEmailsEnabled          Boolean   @default(true)
   /// sha256 одноразового токена (сам токен у БД не зберігається). Унікальність = швидкий пошук + цілісність.
   emailVerificationToken     String?   @unique
   emailVerificationExpiresAt DateTime?
@@ -101,6 +124,9 @@ model User {
   bookmarks    Bookmark[]
   gamesMastered Game[]              @relation("GameMaster")
   gameApplications GameApplication[]
+  gameEvents       GameEvent[]
+  notifications    Notification[]
+  emailDeliveries  EmailDelivery[]
 
   @@index([role])
   @@index([status])
@@ -307,7 +333,7 @@ model Game {
   startsAt    DateTime?
 
   masterId String
-  master   User   @relation("GameMaster", fields: [masterId], references: [id], onDelete: Cascade)
+  master   User   @relation("GameMaster", fields: [masterId], references: [id], onDelete: Restrict)
 
   systemId String?
   system   ContentItem? @relation("GameSystem", fields: [systemId], references: [id], onDelete: SetNull)
@@ -316,6 +342,8 @@ model Game {
   gameSystem   GameSystem? @relation(fields: [gameSystemId], references: [id], onDelete: SetNull)
 
   applications GameApplication[]
+  events       GameEvent[]
+  emailDeliveries EmailDelivery[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -329,11 +357,13 @@ model Game {
 model GameApplication {
   id      String                  @id @default(cuid())
   gameId  String
-  game    Game                    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  game    Game                    @relation(fields: [gameId], references: [id], onDelete: Restrict)
   userId  String
-  user    User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
   status  GameApplicationStatus   @default(PENDING)
   message String?
+
+  events GameEvent[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -342,6 +372,86 @@ model GameApplication {
   @@index([gameId])
   @@index([userId])
   @@index([status])
+}
+
+/// Журнал рішень: рядки лише додаються, у тій самій транзакції, що й сама дія.
+model GameEvent {
+  id            String             @id @default(cuid())
+  gameId        String
+  game          Game               @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  applicationId String?
+  application   GameApplication?   @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  type          GameEventType
+  actorId       String?
+  actor         User?              @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorRole     GameEventActorRole
+  /// Повідомлення гравця або причина майстра.
+  note          String?
+  /// previousStatus — для заявок; previousStartsAt/startsAt (UTC) — для перенесення.
+  data          Json?
+
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+
+  @@index([gameId, createdAt])
+  @@index([applicationId, createdAt])
+  @@index([actorId])
+}
+
+/// Сповіщення на сайті. Отримувачі фіксуються в момент події: пізніше склад гри може змінитися.
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String
+  recipient   User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  eventId     String
+  event       GameEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// Назва гри на момент події.
+  gameTitle   String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  /// Лист, у якому ця подія надсилається. Порожньо, якщо листа не передбачено.
+  emailDeliveryId String?
+  emailDelivery   EmailDelivery? @relation(fields: [emailDeliveryId], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, recipientId])
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt])
+  @@index([emailDeliveryId])
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENT
+  /// Лист став неактуальним або людина вимкнула листи.
+  SKIPPED
+  FAILED
+}
+
+/// Черга листів. Ні адреси, ні тексту тут немає: лист складається з подій у момент відправлення.
+model EmailDelivery {
+  id          String              @id @default(cuid())
+  recipientId String
+  recipient   User                @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  gameId      String
+  game        Game                @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  type        GameEventType
+  status      EmailDeliveryStatus @default(PENDING)
+  attempts    Int                 @default(0)
+  sendAfter   DateTime
+  /// Лист зараз надсилається. Після цього часу його бере інша спроба (процес міг зупинитися).
+  lockedUntil DateTime?
+  /// Лише код помилки: відповідь SMTP може містити адресу.
+  lastError   String?
+  createdAt   DateTime            @default(now())
+
+  notifications Notification[]
+
+  @@index([status, sendAfter])
+  @@index([recipientId])
+  @@index([gameId])
+  @@index([createdAt])
 }
 
 // ─── Game Systems ──────────────────────────────────────────────────────────────
