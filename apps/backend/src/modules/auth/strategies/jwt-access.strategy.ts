@@ -6,6 +6,7 @@ import { Strategy } from 'passport-jwt';
 import { ACCESS_COOKIE } from '../../../common/security/security.constants';
 import { SecurityConfigService } from '../../../common/security/security-config.service';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { USER_SELECT } from '../user-select';
 import type { UserPublic } from '../types/auth-response.type';
 import type { JwtAccessPayload } from '../types/jwt-payload.type';
 
@@ -43,20 +44,7 @@ export class JwtAccessStrategy extends PassportStrategy(Strategy, 'jwt') {
         userId: true,
         revokedAt: true,
         expiresAt: true,
-        user: {
-          select: {
-            id: true,
-            email: true,
-            displayName: true,
-            role: true,
-            status: true,
-            avatarUrl: true,
-            bio: true,
-            emailVerified: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-        },
+        user: { select: USER_SELECT },
       },
     });
 

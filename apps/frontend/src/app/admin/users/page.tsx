@@ -1,221 +1,208 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import Header from '@/components/Header';
-import Footer from '@/components/Footer';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { formatKyivDate, formatKyivDateTime } from '@inrium/shared';
 import AdminRouteShell from '@/components/admin/AdminRouteShell';
+import ReasonDialog from '@/components/games/ReasonDialog';
+import {
+  buttonStyle, cardStyle, dangerButtonStyle, ErrorNote, fieldStyle, ListFilters, ListPlaceholder, Pager, PanelPage,
+} from '@/components/Panel';
 import { useAuth } from '@/context/AuthContext';
-import { apiAdminUpdateUserRole, apiGetAdminUsers, type AdminUser, type AuthUser } from '@/lib/api';
-import { userStatusLabel } from '@/lib/labels';
+import { usePagedList } from '@/hooks/usePagedList';
+import {
+  apiAdminUpdateUserRights, apiAdminUpdateUserRole, apiBlockUser, apiGetAdminUsers, apiGetBlockPreview, apiUnblockUser,
+  type AdminUser, type AuthUser, type BlockPreview,
+} from '@/lib/api';
+import { formatApiError } from '@/lib/formatApiError';
+import { roleLabel, userStatusLabel } from '@/lib/labels';
 
-const ROLE_LABEL: Record<string, string> = {
-  PLAYER: 'Гравець',
-  GAME_MASTER: 'Майстер',
-  EDITOR: 'Редактор',
-  ADMIN: 'Адміністратор',
-};
+const ROLES: AuthUser['role'][] = ['PLAYER', 'GAME_MASTER', 'EDITOR', 'ADMIN'];
+const RIGHTS = [['isModerator', 'Модератор'], ['isAuthor', 'Автор блогу']] as const;
 
-const ASSIGNABLE_ROLES: AuthUser['role'][] = ['PLAYER', 'GAME_MASTER', 'EDITOR', 'ADMIN'];
+type Dialog = { kind: 'role'; person: AdminUser; role: AuthUser['role'] } | { kind: 'block'; person: AdminUser };
 
-function formatDate(d: string) {
-  return new Date(d).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-function formatApiError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : 'Помилка завантаження';
-  if (/403|forbidden|заборонено/i.test(msg)) return 'Доступ заборонено. Потрібна роль ADMIN.';
-  if (/401|unauthorized|авториз/i.test(msg)) return 'Сесію закінчено. Увійдіть знову.';
-  if (/500|internal/i.test(msg)) return 'Помилка сервера. Спробуйте пізніше.';
-  return msg;
-}
-
-function AdminUsersContent() {
+function AdminUsers() {
   const { user } = useAuth();
-  const [items, setItems] = useState<AdminUser[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const initialSearch = useSearchParams().get('search') ?? '';
+  const list = usePagedList(apiGetAdminUsers, { page: 1, search: initialSearch, status: '' });
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  async function save(person: AdminUser, action: () => Promise<unknown>) {
+    setSavingId(person.id);
     try {
-      const result = await apiGetAdminUsers({ search: search || undefined, limit: 50 });
-      setItems(result.items);
-      setTotal(result.total);
-    } catch (e) {
-      setError(formatApiError(e));
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function handleRoleChange(userId: string, role: AuthUser['role']) {
-    setSavingId(userId);
-    try {
-      const updated = await apiAdminUpdateUserRole(userId, role);
-      setItems((prev) => prev.map((u) => (u.id === userId ? updated : u)));
-    } catch (e) {
-      alert(formatApiError(e));
+      await action();
+      list.reload();
+    } catch (err) {
+      list.setError(`${person.displayName}: ${formatApiError(err, 'не вдалося зберегти зміну')}`);
     } finally {
       setSavingId(null);
     }
   }
 
-  if (!user) return null;
+  function changeRole(person: AdminUser, role: AuthUser['role']) {
+    // Повний доступ до сайту дають і забирають лише після підтвердження.
+    if (role === 'ADMIN' || person.role === 'ADMIN') setDialog({ kind: 'role', person, role });
+    else void save(person, () => apiAdminUpdateUserRole(person.id, role));
+  }
 
   return (
-    <>
-      <Header />
-      <main style={{ minHeight: '100vh' }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px' }}>
-          <div style={{ marginBottom: 24 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, fontSize: 13 }}>
-              <Link href="/admin" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>← Адмін</Link>
-              <span style={{ color: 'var(--border)' }}>/</span>
-              <span style={{ color: 'var(--text-dim)' }}>Користувачі</span>
-            </div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)' }}>
-              Користувачі{' '}
-              <span
-                style={{
-                  fontSize: 14,
-                  fontWeight: 500,
-                  color: 'var(--text-muted)',
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  padding: '2px 10px',
-                  borderRadius: 20,
-                }}
-              >
-                {total}
-              </span>
-            </h1>
-          </div>
+    <PanelPage title="Користувачі" count={list.total} parent={{ label: 'Адмін', href: '/admin' }}>
+      {dialog?.kind === 'role' && (
+        <ReasonDialog
+          title={dialog.role === 'ADMIN' ? 'Дати повний доступ?' : 'Забрати роль адміністратора?'}
+          reason="none"
+          danger={dialog.role !== 'ADMIN'}
+          confirmLabel={dialog.role === 'ADMIN' ? 'Зробити адміністратором' : 'Забрати роль'}
+          onConfirm={async () => {
+            await apiAdminUpdateUserRole(dialog.person.id, dialog.role);
+            list.reload();
+          }}
+          onClose={closeDialog}
+        >
+          {dialog.person.displayName} ({dialog.person.email}):{' '}
+          {dialog.role === 'ADMIN'
+            ? 'зможе змінювати ролі, блокувати людей і редагувати все на сайті.'
+            : `втратить доступ до керування сайтом. Нова роль: ${roleLabel(dialog.role)}.`}
+        </ReasonDialog>
+      )}
+      {dialog?.kind === 'block' && <BlockDialog person={dialog.person} onDone={list.reload} onClose={closeDialog} />}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSearch(searchInput);
-            }}
-            style={{ display: 'flex', gap: 8, marginBottom: 20 }}
-          >
-            <input
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Пошук за email або ім'ям…"
-              style={{
-                flex: 1,
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                color: 'var(--text)',
-                fontSize: 13,
-                padding: '8px 12px',
-              }}
-            />
-            <button
-              type="submit"
-              style={{
-                padding: '8px 14px',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                color: 'var(--text)',
-                cursor: 'pointer',
-                fontSize: 13,
-              }}
-            >
-              Знайти
-            </button>
-          </form>
+      <ListFilters
+        placeholder="Пошта або імʼя"
+        search={initialSearch}
+        onSearch={(search) => list.setFilter({ search })}
+        filterLabel="Статус"
+        filter={list.query.status}
+        options={[['ACTIVE', 'Активні'], ['BLOCKED', 'Заблоковані']]}
+        onFilter={(status) => list.setFilter({ status })}
+      />
+      <ErrorNote>{list.error}</ErrorNote>
+      {list.items.length === 0 && !list.error && <ListPlaceholder loading={list.loading} empty="Користувачів не знайдено." />}
 
-          {error && (
-            <div
-              style={{
-                padding: '12px 16px',
-                background: 'rgba(239,68,68,0.08)',
-                border: '1px solid rgba(239,68,68,0.25)',
-                borderRadius: 8,
-                color: 'var(--danger)',
-                fontSize: 13,
-                marginBottom: 16,
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          {loading && (
-            <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
-              Завантаження користувачів…
-            </div>
-          )}
-
-          {!loading && !error && items.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
-              Користувачів не знайдено.
-            </div>
-          )}
-
-          {!loading && items.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {items.map((u) => (
-                <div
-                  key={u.id}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr auto auto auto',
-                    gap: 16,
-                    alignItems: 'center',
-                    padding: '14px 18px',
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 10,
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, color: 'var(--text)' }}>{u.displayName}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
-                  </div>
-                  <span style={{ fontSize: 12, color: u.status === 'ACTIVE' ? '#10b981' : '#ef4444' }}>
-                    {userStatusLabel(u.status)}
-                  </span>
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatDate(u.createdAt)}</span>
-                  <select
-                    value={u.role}
-                    disabled={savingId === u.id || u.id === user.id}
-                    onChange={(e) => void handleRoleChange(u.id, e.target.value as AuthUser['role'])}
-                    style={{
-                      background: 'var(--bg)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 8,
-                      color: 'var(--text)',
-                      fontSize: 13,
-                      padding: '6px 10px',
-                    }}
-                  >
-                    {ASSIGNABLE_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {ROLE_LABEL[r] ?? r}
-                      </option>
-                    ))}
-                  </select>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {list.items.map((person) => {
+          const isSelf = person.id === user?.id;
+          const isAdmin = person.role === 'ADMIN';
+          const locked = savingId === person.id || isSelf || person.status === 'DELETED';
+          return (
+            <li key={person.id} style={{ ...cardStyle, padding: '14px 18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontWeight: 700 }}>{person.displayName}{isSelf && ' (ви)'}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{person.email}</div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </main>
-      <Footer />
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'right' }}>
+                  <span style={{ color: person.status === 'ACTIVE' ? 'var(--success)' : 'var(--danger)' }}>
+                    {userStatusLabel(person.status)}
+                  </span>
+                  <br />
+                  з {formatKyivDate(person.createdAt, 'short')}
+                </div>
+              </div>
+              {person.status === 'BLOCKED' && (
+                <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--danger)' }}>
+                  Заблоковано{person.blockedAt && ` ${formatKyivDateTime(person.blockedAt)}`}. Причина: {person.blockReason ?? 'не вказана'}
+                </p>
+              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12, flexWrap: 'wrap', fontSize: 13 }}>
+                <select
+                  aria-label={`Роль: ${person.displayName}`}
+                  value={person.role}
+                  disabled={locked}
+                  onChange={(e) => changeRole(person, e.target.value as AuthUser['role'])}
+                  style={{ ...fieldStyle, background: 'var(--bg)' }}
+                >
+                  {ROLES.map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
+                </select>
+                {isAdmin ? (
+                  <span style={{ color: 'var(--text-muted)' }}>Має всі права</span>
+                ) : RIGHTS.map(([right, label]) => (
+                  <label key={right} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={person[right]}
+                      disabled={locked}
+                      onChange={(e) => void save(person, () => apiAdminUpdateUserRights(person.id, { [right]: e.target.checked }))}
+                    />
+                    {label}
+                  </label>
+                ))}
+                {!isSelf && person.status === 'ACTIVE' && !isAdmin && (
+                  <button type="button" disabled={locked} onClick={() => setDialog({ kind: 'block', person })} style={{ ...dangerButtonStyle, marginLeft: 'auto' }}>
+                    Заблокувати
+                  </button>
+                )}
+                {person.status === 'BLOCKED' && (
+                  <button type="button" disabled={locked} onClick={() => void save(person, () => apiUnblockUser(person.id))} style={{ ...buttonStyle, marginLeft: 'auto' }}>
+                    Розблокувати
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <Pager page={list.query.page} totalPages={list.totalPages} onPage={list.setPage} />
+    </PanelPage>
+  );
+}
+
+function BlockDialog({ person, onDone, onClose }: { person: AdminUser; onDone: () => void; onClose: () => void }) {
+  const [preview, setPreview] = useState<BlockPreview | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiGetBlockPreview(person.id)
+      .then((data) => active && setPreview(data))
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [person.id]);
+
+  return (
+    <ReasonDialog
+      title={`Заблокувати: ${person.displayName}?`}
+      reason="required"
+      reasonHint="Людина побачить причину, коли спробує увійти."
+      confirmLabel="Заблокувати"
+      ready={!!preview}
+      onConfirm={async (reason) => {
+        await apiBlockUser(person.id, reason);
+        onDone();
+      }}
+      onClose={onClose}
+    >
+      <p style={{ margin: 0 }}>Людина одразу вийде з акаунта й не зможе увійти. Блокування діє, доки його не зняти.</p>
+      {preview ? <BlockConsequences preview={preview} /> : (
+        <p style={{ margin: '8px 0 0' }}>{failed ? 'Не вдалося порахувати наслідки. Закрийте вікно й спробуйте ще раз.' : 'Рахуємо наслідки…'}</p>
+      )}
+    </ReasonDialog>
+  );
+}
+
+function BlockConsequences({ preview }: { preview: BlockPreview }) {
+  const { cancelledGames, draftedGameCount, withdrawnApplicationCount } = preview;
+  return (
+    <>
+      {cancelledGames.length > 0 && (
+        <>
+          <p style={{ margin: '8px 0 0' }}>Буде скасовано ігор: {cancelledGames.length}. Повернути їх не вийде, гравці отримають сповіщення.</p>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+            {cancelledGames.map((game) => (
+              <li key={game.id}>
+                {game.title}, {formatKyivDateTime(game.startsAt)}: гравців {game.approvedCount}, заявок {game.pendingCount}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {draftedGameCount > 0 && <p style={{ margin: '8px 0 0' }}>Ігор без заявок повернеться в чернетки: {draftedGameCount}.</p>}
+      {withdrawnApplicationCount > 0 && <p style={{ margin: '8px 0 0' }}>Буде відкликано заявок на чужі ігри: {withdrawnApplicationCount}.</p>}
     </>
   );
 }
@@ -223,7 +210,9 @@ function AdminUsersContent() {
 export default function AdminUsersPage() {
   return (
     <AdminRouteShell requirement="ADMIN">
-      <AdminUsersContent />
+      <Suspense>
+        <AdminUsers />
+      </Suspense>
     </AdminRouteShell>
   );
 }

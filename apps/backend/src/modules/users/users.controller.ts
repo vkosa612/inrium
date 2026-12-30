@@ -1,36 +1,50 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import { RequiredReasonDto } from '../../common/dto/required-reason.dto';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { UserPublic } from '../auth/types/auth-response.type';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
+import { AdminUserQueryDto } from './dto/admin-user-query.dto';
+import { AdminUpdateRightsDto } from './dto/admin-update-rights.dto';
 import { AdminUpdateRoleDto } from './dto/admin-update-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersService } from './users.service';
 
 @ApiTags('users')
 @ApiBearerAuth()
+@RefreshesPages('users')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Patch('me')
-  @ApiOperation({ summary: 'Update own profile (displayName, bio, avatarUrl)' })
+  @ApiOperation({ summary: 'Update own profile (displayName, bio, avatarUrl, gameEmailsEnabled)' })
   updateMe(@CurrentUser() user: UserPublic, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(user.id, dto);
   }
 
   @Post('me/change-password')
+  @RefreshesPages()
   @ApiOperation({ summary: 'Change password and revoke all refresh sessions' })
   changePassword(@CurrentUser() user: UserPublic, @Body() dto: ChangePasswordDto) {
     return this.usersService.changePassword(user.id, dto);
   }
 
+  @Get('me/deletion-preview')
+  @ApiOperation({ summary: 'What deleting own account will do to games and applications' })
+  deletionPreview(@CurrentUser() user: UserPublic) {
+    return this.usersService.accountDeletionPreview(user.id);
+  }
+
   @Post('me/delete-account')
-  @ApiOperation({ summary: 'Permanently delete own account (hard delete)' })
+  // Майбутні ігри майстра скасовуються, а в зіграних змінюється його ім'я.
+  @RefreshesPages('users', 'games', 'content')
+  @ApiOperation({ summary: 'Permanently delete own account (personal data erased, played games kept)' })
   deleteAccount(@CurrentUser() user: UserPublic, @Body() dto: DeleteAccountDto) {
     return this.usersService.deleteAccount(user.id, dto);
   }
@@ -38,23 +52,48 @@ export class UsersController {
   @Get()
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Admin: list users' })
-  adminList(
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-    @Query('search') search?: string,
-  ) {
-    return this.usersService.adminList(
-      Math.max(1, parseInt(page ?? '1', 10) || 1),
-      Math.min(100, parseInt(limit ?? '20', 10) || 20),
-      search,
-    );
+  adminList(@Query() query: AdminUserQueryDto) {
+    return this.usersService.adminList(query);
+  }
+
+  @Get(':id/block-preview')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Admin: what blocking the account will do to games and applications' })
+  blockPreview(@Param('id') id: string) {
+    return this.usersService.blockPreview(id);
+  }
+
+  @Post(':id/block')
+  @RefreshesPages('users', 'games', 'content')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin: block account, cancel its upcoming games' })
+  block(@Param('id') id: string, @Body() dto: RequiredReasonDto, @CurrentUser() user: UserPublic) {
+    return this.usersService.block(user, id, dto.reason);
+  }
+
+  @Post(':id/unblock')
+  @RefreshesPages('users', 'games')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin: let the account sign in again (cancelled games stay cancelled)' })
+  unblock(@Param('id') id: string, @CurrentUser() user: UserPublic) {
+    return this.usersService.unblock(user, id);
   }
 
   @Patch(':id/role')
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Admin: update user role' })
-  adminUpdateRole(@Param('id') id: string, @Body() dto: AdminUpdateRoleDto) {
-    return this.usersService.adminUpdateRole(id, dto.role);
+  adminUpdateRole(@Param('id') id: string, @Body() dto: AdminUpdateRoleDto, @CurrentUser() user: UserPublic) {
+    return this.usersService.adminUpdateRole(user, id, dto.role);
+  }
+
+  @Patch(':id/rights')
+  @RefreshesPages()
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Admin: grant or revoke extra rights without changing the role' })
+  adminUpdateRights(@Param('id') id: string, @Body() dto: AdminUpdateRightsDto, @CurrentUser() user: UserPublic) {
+    return this.usersService.adminUpdateRights(user, id, dto);
   }
 
   @Public()

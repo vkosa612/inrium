@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { ContentStatus, ContentType, GameApplicationStatus, GameStatus } from '@prisma/client';
+import { ContentStatus, ContentType, GameApplicationStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PUBLIC_GAME_WHERE } from '../games/game-visibility';
 
 const CONTENT_SELECT = {
   id: true, slug: true, type: true, title: true, excerpt: true,
@@ -44,8 +45,6 @@ const HELP_SELECT = {
   publishedAt: true, createdAt: true,
   category: { select: { id: true, name: true, slug: true } },
 } as const;
-
-const PUBLIC_GAME_STATUSES = ['OPEN', 'FULL', 'IN_PROGRESS', 'FINISHED'] as const;
 
 function contentUrl(type: ContentType, slug: string): string {
   return type === ContentType.HELP_PAGE ? `/help/${slug}` : `/content/${slug}`;
@@ -91,7 +90,7 @@ export class HomeService {
           take: 4,
         }),
         this.prisma.game.findMany({
-          where: { status: { in: [...PUBLIC_GAME_STATUSES] as GameStatus[] } },
+          where: PUBLIC_GAME_WHERE,
           select: GAME_HOME_SELECT,
           orderBy: [{ startsAt: 'asc' }, { createdAt: 'desc' }],
           take: 6,
@@ -111,7 +110,7 @@ export class HomeService {
           this.prisma.gameSystem.count({ where: { status: PUBLISHED } }),
           this.prisma.contentItem.count({ where: { status: PUBLISHED, type: ContentType.HELP_PAGE } }),
           this.prisma.game.count({
-            where: { status: { in: [...PUBLIC_GAME_STATUSES] as GameStatus[] } },
+            where: PUBLIC_GAME_WHERE,
           }),
           this.prisma.community.count({ where: { isPublished: true } }),
         ]),
@@ -146,7 +145,6 @@ export class HomeService {
 
   async getSitemap() {
     const PUBLISHED = ContentStatus.PUBLISHED;
-    const PUBLIC_GAME_STATUSES = ['OPEN', 'FULL', 'IN_PROGRESS', 'FINISHED'] as const;
 
     const [contentItems, systems, games, communities] = await Promise.all([
       this.prisma.contentItem.findMany({
@@ -160,7 +158,7 @@ export class HomeService {
         orderBy: { updatedAt: 'desc' },
       }),
       this.prisma.game.findMany({
-        where: { status: { in: [...PUBLIC_GAME_STATUSES] } },
+        where: PUBLIC_GAME_WHERE,
         select: { slug: true, updatedAt: true },
         orderBy: { updatedAt: 'desc' },
       }),

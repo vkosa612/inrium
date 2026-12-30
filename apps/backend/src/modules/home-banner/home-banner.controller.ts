@@ -1,12 +1,14 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ReorderBannerSlidesDto, SaveBannerDraftDto, UpdateBannerSlideDto } from './dto/banner-slide.dto';
 import { HomeBannerService } from './home-banner.service';
 
 @ApiTags('home-banner')
+@RefreshesPages('home')
 @Controller('home-banner')
 export class HomeBannerController {
   constructor(private readonly homeBannerService: HomeBannerService) {}
@@ -48,6 +50,7 @@ export class HomeBannerController {
   }
 
   @Put('admin/:id/draft')
+  @RefreshesPages()
   @ApiBearerAuth()
   @Roles(UserRole.ADMIN, UserRole.EDITOR)
   saveDraft(@Param('id') id: string, @Body() dto: SaveBannerDraftDto) {

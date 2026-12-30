@@ -11,6 +11,7 @@ import {
   apiUploadFile,
   invalidateCsrfToken,
 } from './http';
+import { publicData, type CacheTag } from './cache-tags';
 
 export { ApiRequestError, apiFetchAuth };
 
@@ -89,15 +90,15 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 
 export async function fetchContent(query: ContentQuery = {}): Promise<ContentList> {
   const qs = buildQuery(query as Record<string, string | number | undefined>);
-  return apiFetch<ContentList>(`/content${qs}`, { cache: 'no-store' });
+  return apiFetch<ContentList>(`/content${qs}`, publicData(['content', 'users'], { store: !query.search }));
 }
 
 export async function fetchFeatured(): Promise<ContentItem[]> {
-  return apiFetch<ContentItem[]>('/content/featured', { cache: 'no-store' });
+  return apiFetch<ContentItem[]>('/content/featured', publicData(['content', 'users']));
 }
 
 export async function fetchContentBySlug(slug: string): Promise<ContentItemFull> {
-  return apiFetch<ContentItemFull>(`/content/${slug}`, { cache: 'no-store' });
+  return apiFetch<ContentItemFull>(`/content/${slug}`, publicData(['content', 'users']));
 }
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
@@ -108,13 +109,23 @@ export interface AuthUser {
   displayName: string;
   role: 'PLAYER' | 'GAME_MASTER' | 'EDITOR' | 'ADMIN';
   status: 'ACTIVE' | 'BLOCKED' | 'DELETED';
+  /** Перевіряє ігри та скарги; додається до будь-якої ролі. */
+  isModerator?: boolean;
+  /** Пише статті в блог; додається до будь-якої ролі. */
+  isAuthor?: boolean;
+  /** Є власні ігри, навіть якщо роль майстра вже забрали. */
+  hasGames?: boolean;
   avatarUrl: string | null;
   bio?: string | null;
+  gameEmailsEnabled?: boolean;
   createdAt?: string;
 }
 
 /** Код помилки входу, коли email не підтверджено. */
 export const EMAIL_NOT_VERIFIED_CODE = 'EMAIL_NOT_VERIFIED';
+
+/** Код помилки входу з правильним паролем у заблокований акаунт. */
+export const ACCOUNT_BLOCKED_CODE = 'ACCOUNT_BLOCKED';
 
 /** Вхід: сервер ставить HttpOnly cookie, у тілі — лише користувач. */
 export async function apiLogin(
@@ -172,6 +183,14 @@ export interface UpdateProfilePayload {
   avatarUrl?: string;
 }
 
+/** Листи про заявки, перенесення й скасування ігор. */
+export async function apiSetGameEmails(enabled: boolean): Promise<AuthUser> {
+  return apiFetchAuth<AuthUser>('/users/me', {
+    method: 'PATCH',
+    body: JSON.stringify({ gameEmailsEnabled: enabled }),
+  });
+}
+
 export async function apiUpdateProfile(payload: UpdateProfilePayload): Promise<AuthUser> {
   return apiFetchAuth<AuthUser>('/users/me', {
     method: 'PATCH',
@@ -192,6 +211,19 @@ export async function apiChangePassword(
 export interface DeleteAccountPayload {
   password: string;
   confirmation: string;
+}
+
+export interface AccountDeletionPreview {
+  /** Ігри, які буде скасовано: у них є заявки гравців. */
+  cancelledGames: Array<{ id: string; title: string; startsAt: string | null; approvedCount: number; pendingCount: number }>;
+  /** Ігри без жодної заявки: зникнуть повністю. */
+  deletedGameCount: number;
+  /** Власні активні заявки на чужі ігри, які буде відкликано. */
+  withdrawnApplicationCount: number;
+}
+
+export async function apiGetAccountDeletionPreview(): Promise<AccountDeletionPreview> {
+  return apiFetchAuth<AccountDeletionPreview>('/users/me/deletion-preview');
 }
 
 export async function apiDeleteMyAccount(
@@ -303,7 +335,7 @@ export function resolveAbsoluteMediaUrl(url: string | null | undefined): string 
   return `${base.replace(/\/$/, '')}${resolved}`;
 }
 
-/** Upload cover image (ADMIN/EDITOR). Do not set Content-Type — browser sets multipart boundary. */
+/** Upload cover image (ADMIN/EDITOR/blog author). Do not set Content-Type — browser sets multipart boundary. */
 export async function apiUploadImage(file: File): Promise<UploadImageResult> {
   return apiUploadFile<UploadImageResult>('/uploads/image', file, {
     401: 'Увійдіть в акаунт ADMIN/EDITOR для завантаження зображень',
@@ -418,6 +450,16 @@ export async function apiDeleteContent(id: string): Promise<void> {
   await apiFetchAuth<void>(`/content/${id}`, { method: 'DELETE' });
 }
 
+// ─── Blog authors ─────────────────────────────────────────────────────────────
+
+export async function apiGetMyArticles(page = 1): Promise<ContentListAdmin> {
+  return apiFetchAuth<ContentListAdmin>(`/content/my/articles?page=${page}`);
+}
+
+export async function apiGetMyArticle(id: string): Promise<ContentItemAdmin> {
+  return apiFetchAuth<ContentItemAdmin>(`/content/my/articles/${id}`);
+}
+
 // ─── Game Systems ─────────────────────────────────────────────────────────────
 
 export interface GameSystem {
@@ -464,11 +506,11 @@ export type UpdateSystemPayload = Partial<CreateSystemPayload>;
 
 export async function apiGetSystems(query: { search?: string; genre?: string; complexity?: string; tag?: string; page?: number; limit?: number } = {}): Promise<SystemList> {
   const qs = buildQuery(query as Record<string, string | number | undefined>);
-  return apiFetch<SystemList>(`/systems${qs}`, { cache: 'no-store' });
+  return apiFetch<SystemList>(`/systems${qs}`, publicData(['systems'], { store: !query.search }));
 }
 
 export async function apiGetSystemBySlug(slug: string): Promise<GameSystemFull> {
-  return apiFetch<GameSystemFull>(`/systems/${slug}`, { cache: 'no-store' });
+  return apiFetch<GameSystemFull>(`/systems/${slug}`, publicData(['systems']));
 }
 
 export async function apiGetAdminSystemsList(query: { status?: ContentStatus; search?: string; page?: number } = {}): Promise<SystemList> {
@@ -534,11 +576,11 @@ export interface HomePageBlock {
 }
 
 export async function apiGetHomeBlocks(): Promise<HomePageBlock[]> {
-  return apiFetch<HomePageBlock[]>('/home-blocks', { cache: 'no-store' });
+  return apiFetch<HomePageBlock[]>('/home-blocks', publicData(['home']));
 }
 
 export async function apiGetHome(): Promise<HomeData> {
-  return apiFetch<HomeData>('/home', { cache: 'no-store' });
+  return apiFetch<HomeData>('/home', publicData(['home', 'content', 'systems', 'games', 'communities', 'users']));
 }
 
 export interface HomeBannerData {
@@ -625,7 +667,7 @@ export interface HomeBannerSlideAdmin extends HomeBannerSlidePublic {
 
 /** Опубліковані видимі слайди головної. */
 export async function apiGetHomeBannerSlides(): Promise<HomeBannerSlidePublic[]> {
-  return apiFetch<HomeBannerSlidePublic[]>('/home-banner', { cache: 'no-store' });
+  return apiFetch<HomeBannerSlidePublic[]>('/home-banner', publicData(['home']));
 }
 
 export async function apiListHomeBannerSlides(): Promise<HomeBannerSlideAdmin[]> {
@@ -694,11 +736,11 @@ export async function apiGetHelp(
   query: { category?: string; tag?: string; search?: string; page?: number; limit?: number } = {},
 ): Promise<HelpList> {
   const qs = buildQuery({ ...query, type: 'HELP_PAGE' } as Record<string, string | number | undefined>);
-  return apiFetch<HelpList>(`/help${qs}`, { cache: 'no-store' });
+  return apiFetch<HelpList>(`/help${qs}`, publicData(['content', 'users'], { store: !query.search }));
 }
 
 export async function apiGetHelpBySlug(slug: string): Promise<ContentItemFull> {
-  return apiFetch<ContentItemFull>(`/help/${slug}`, { cache: 'no-store' });
+  return apiFetch<ContentItemFull>(`/help/${slug}`, publicData(['content', 'users']));
 }
 
 // ─── Sitemap ──────────────────────────────────────────────────────────────────
@@ -712,7 +754,9 @@ export interface SitemapData {
 }
 
 export async function apiGetSitemap(): Promise<SitemapData> {
-  return apiFetch<SitemapData>('/sitemap', { next: { revalidate: 3600 } });
+  return apiFetch<SitemapData>('/sitemap', {
+    next: { revalidate: 3600, tags: ['content', 'systems', 'games', 'communities'] satisfies CacheTag[] },
+  });
 }
 
 // ─── Games ────────────────────────────────────────────────────────────────────
@@ -721,6 +765,8 @@ export interface GameMaster {
   id: string;
   displayName: string;
   avatarUrl: string | null;
+  /** Акаунт видалено або заблоковано: публічного профілю немає, посилання не показуємо. */
+  noProfile?: boolean;
 }
 
 export interface GameListItem {
@@ -759,11 +805,11 @@ export async function apiGetGames(
   query: { status?: string; gameSystemId?: string; search?: string; page?: number; limit?: number } = {},
 ): Promise<GameList> {
   const qs = buildQuery(query);
-  return apiFetch<GameList>(`/games${qs}`, { cache: 'no-store' });
+  return apiFetch<GameList>(`/games${qs}`, publicData(['games', 'users', 'systems'], { store: !query.search }));
 }
 
 export async function apiGetGameBySlug(slug: string): Promise<GameDetail> {
-  return apiFetch<GameDetail>(`/games/${slug}`, { cache: 'no-store' });
+  return apiFetch<GameDetail>(`/games/${slug}`, publicData(['games', 'users', 'systems']));
 }
 
 export async function apiApplyToGame(gameId: string, message?: string): Promise<GameApplication> {
@@ -774,7 +820,15 @@ export async function apiApplyToGame(gameId: string, message?: string): Promise<
 }
 
 export type GameStatus = 'DRAFT' | 'OPEN' | 'FULL' | 'IN_PROGRESS' | 'FINISHED' | 'CANCELLED';
-export type ApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'REMOVED';
+export type ApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'REMOVED' | 'CLOSED';
+
+export interface ApplicationEvent {
+  id: string;
+  type: string;
+  actorRole: 'PLAYER' | 'MASTER' | 'ADMIN' | 'SYSTEM';
+  note: string | null;
+  createdAt: string;
+}
 
 export interface GameApplication {
   id: string;
@@ -782,6 +836,7 @@ export interface GameApplication {
   message: string | null;
   createdAt: string;
   updatedAt?: string;
+  events?: ApplicationEvent[];
   user?: GameMaster;
   game?: {
     status: GameStatus;
@@ -790,7 +845,15 @@ export interface GameApplication {
   };
 }
 
-export interface MyGameItem extends GameListItem {
+/** Стан перевірки модератором; видно лише майстру та адмінам. */
+export interface GameReviewState {
+  reviewStatus: 'PENDING' | 'APPROVED' | 'RETURNED' | null;
+  reviewReason: string | null;
+  removedAt: string | null;
+  removedReason: string | null;
+}
+
+export interface MyGameItem extends GameListItem, GameReviewState {
   applicationCount: number;
   pendingApplicationCount: number;
 }
@@ -801,6 +864,7 @@ export interface MyGameApplication {
   message: string | null;
   createdAt: string;
   updatedAt: string;
+  events: ApplicationEvent[];
   game: {
     id: string;
     slug: string;
@@ -808,6 +872,10 @@ export interface MyGameApplication {
     status: GameStatus;
     startsAt: string | null;
     master: { id: string; displayName: string };
+    /** Причина скасування, якщо майстер її вказав. */
+    cancelReason: string | null;
+    /** false, якщо публічної сторінки гри немає. */
+    hasPage: boolean;
   };
 }
 
@@ -817,7 +885,7 @@ export interface CreateGamePayload {
   description: string;
   status?: GameStatus;
   maxPlayers?: number;
-  startsAt?: string;
+  startsAt?: string | null;
   gameSystemId?: string;
   coverImageUrl?: string;
   coverPositionX?: number;
@@ -831,12 +899,27 @@ export async function apiGetMyGames(): Promise<MyGameItem[]> {
   return apiFetchAuth<MyGameItem[]>('/games/my/games');
 }
 
+export interface Publishing {
+  /** Нові ігри спершу перевіряє модератор. */
+  needsReview: boolean;
+  conducted: number;
+  required: number;
+}
+
+export async function apiGetPublishing(): Promise<Publishing> {
+  return apiFetchAuth<Publishing>('/games/my/publishing');
+}
+
 export async function apiGetMyApplications(): Promise<MyGameApplication[]> {
   return apiFetchAuth<MyGameApplication[]>('/games/my/applications');
 }
 
-export async function apiGetGameById(id: string): Promise<GameListItem> {
-  return apiFetchAuth<GameListItem>(`/games/by-id/${id}`);
+export interface ManagedGame extends GameListItem, GameReviewState {
+  applicationCount: number;
+}
+
+export async function apiGetGameById(id: string): Promise<ManagedGame> {
+  return apiFetchAuth<ManagedGame>(`/games/by-id/${id}`);
 }
 
 export async function apiGetGameApplications(gameId: string): Promise<GameApplication[]> {
@@ -859,6 +942,10 @@ export async function apiDeleteGame(id: string): Promise<void> {
   await apiFetchAuth<void>(`/games/${id}`, { method: 'DELETE' });
 }
 
+export async function apiCancelGame(id: string, reason?: string): Promise<void> {
+  await apiFetchAuth(`/games/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
 export async function apiCancelGameApplication(gameId: string, appId: string): Promise<GameApplication> {
   return apiFetchAuth<GameApplication>(`/games/${gameId}/applications/${appId}/cancel`, { method: 'PATCH' });
 }
@@ -867,12 +954,12 @@ export async function apiApproveGameApplication(gameId: string, appId: string): 
   return apiFetchAuth<GameApplication>(`/games/${gameId}/applications/${appId}/approve`, { method: 'PATCH' });
 }
 
-export async function apiRejectGameApplication(gameId: string, appId: string): Promise<GameApplication> {
-  return apiFetchAuth<GameApplication>(`/games/${gameId}/applications/${appId}/reject`, { method: 'PATCH' });
+export async function apiRejectGameApplication(gameId: string, appId: string, reason?: string): Promise<GameApplication> {
+  return apiFetchAuth<GameApplication>(`/games/${gameId}/applications/${appId}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) });
 }
 
-export async function apiRemoveGameApplication(gameId: string, appId: string): Promise<GameApplication> {
-  return apiFetchAuth<GameApplication>(`/games/${gameId}/applications/${appId}/remove`, { method: 'PATCH' });
+export async function apiRemoveGameApplication(gameId: string, appId: string, reason?: string): Promise<GameApplication> {
+  return apiFetchAuth<GameApplication>(`/games/${gameId}/applications/${appId}/remove`, { method: 'PATCH', body: JSON.stringify({ reason }) });
 }
 
 /** Alias for public game detail by slug */
@@ -890,7 +977,7 @@ export interface PublicUserProfile {
 }
 
 export async function apiGetPublicUser(id: string): Promise<PublicUserProfile> {
-  return apiFetch<PublicUserProfile>(`/users/${id}`, { cache: 'no-store' });
+  return apiFetch<PublicUserProfile>(`/users/${id}`, publicData(['users']));
 }
 
 // ─── Communities ──────────────────────────────────────────────────────────────
@@ -917,11 +1004,11 @@ export async function apiGetCommunities(
   query: { search?: string; page?: number; limit?: number } = {},
 ): Promise<CommunityList> {
   const qs = buildQuery(query);
-  return apiFetch<CommunityList>(`/communities${qs}`, { cache: 'no-store' });
+  return apiFetch<CommunityList>(`/communities${qs}`, publicData(['communities'], { store: !query.search }));
 }
 
 export async function apiGetCommunityBySlug(slug: string): Promise<Community> {
-  return apiFetch<Community>(`/communities/${slug}`, { cache: 'no-store' });
+  return apiFetch<Community>(`/communities/${slug}`, publicData(['communities']));
 }
 
 // ─── Admin users ──────────────────────────────────────────────────────────────
@@ -935,6 +1022,10 @@ export interface AdminUser {
   avatarUrl: string | null;
   bio: string | null;
   emailVerified: boolean;
+  isModerator: boolean;
+  isAuthor: boolean;
+  blockedAt: string | null;
+  blockReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -943,7 +1034,9 @@ export interface AdminUserList extends PaginatedList {
   items: AdminUser[];
 }
 
-export async function apiGetAdminUsers(query: { page?: number; limit?: number; search?: string } = {}): Promise<AdminUserList> {
+export async function apiGetAdminUsers(
+  query: { page?: number; limit?: number; search?: string; status?: string } = {},
+): Promise<AdminUserList> {
   const qs = buildQuery(query);
   return apiFetchAuth<AdminUserList>(`/users${qs}`);
 }
@@ -952,6 +1045,167 @@ export async function apiAdminUpdateUserRole(userId: string, role: AuthUser['rol
   return apiFetchAuth<AdminUser>(`/users/${userId}/role`, {
     method: 'PATCH',
     body: JSON.stringify({ role }),
+  });
+}
+
+export async function apiAdminUpdateUserRights(
+  userId: string,
+  rights: { isModerator?: boolean; isAuthor?: boolean },
+): Promise<AdminUser> {
+  return apiFetchAuth<AdminUser>(`/users/${userId}/rights`, { method: 'PATCH', body: JSON.stringify(rights) });
+}
+
+export interface BlockPreview {
+  cancelledGames: AccountDeletionPreview['cancelledGames'];
+  /** Майбутні ігри без заявок: повернуться в чернетки. */
+  draftedGameCount: number;
+  withdrawnApplicationCount: number;
+}
+
+export async function apiGetBlockPreview(userId: string): Promise<BlockPreview> {
+  return apiFetchAuth<BlockPreview>(`/users/${userId}/block-preview`);
+}
+
+export async function apiBlockUser(userId: string, reason: string): Promise<AdminUser> {
+  return apiFetchAuth<AdminUser>(`/users/${userId}/block`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
+export async function apiUnblockUser(userId: string): Promise<AdminUser> {
+  return apiFetchAuth<AdminUser>(`/users/${userId}/unblock`, { method: 'POST' });
+}
+
+// ─── Admin action log ─────────────────────────────────────────────────────────
+
+export type AdminActionType =
+  | 'ROLE_CHANGED'
+  | 'MODERATOR_GRANTED'
+  | 'MODERATOR_REVOKED'
+  | 'AUTHOR_GRANTED'
+  | 'AUTHOR_REVOKED'
+  | 'USER_BLOCKED'
+  | 'USER_UNBLOCKED'
+  | 'GAME_APPROVED'
+  | 'GAME_RETURNED'
+  | 'GAME_REMOVED'
+  | 'REPORT_ACCEPTED'
+  | 'REPORT_REJECTED'
+  | 'GAME_EDITED'
+  | 'GAME_CANCELLED'
+  | 'GAME_DELETED'
+  | 'APPLICATION_APPROVED'
+  | 'APPLICATION_REJECTED'
+  | 'APPLICATION_CANCELLED'
+  | 'PLAYER_REMOVED';
+
+type ActionData = Record<string, string | number | null> | null;
+
+export interface AdminAction {
+  id: string;
+  type: AdminActionType;
+  /** null — серверна команда. */
+  actor: { id: string; displayName: string; email: string } | null;
+  target: { type: 'USER' | 'GAME'; id: string; name: string | null };
+  reason: string | null;
+  before: ActionData;
+  after: ActionData;
+  createdAt: string;
+}
+
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+export async function apiGetAdminActions(
+  query: { page?: number; search?: string; type?: string } = {},
+): Promise<Paged<AdminAction>> {
+  return apiFetchAuth<Paged<AdminAction>>(`/admin/actions${buildQuery(query)}`);
+}
+
+export async function apiGetAdminGames(
+  query: { page?: number; search?: string; status?: string } = {},
+): Promise<Paged<MyGameItem>> {
+  return apiFetchAuth<Paged<MyGameItem>>(`/admin/games${buildQuery(query)}`);
+}
+
+// ─── Moderation ───────────────────────────────────────────────────────────────
+
+export interface ReviewGame {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  coverImageUrl: string | null;
+  status: GameStatus;
+  reviewStatus: 'PENDING' | 'APPROVED';
+  changedAfterReview: boolean;
+  maxPlayers: number | null;
+  startsAt: string | null;
+  updatedAt: string;
+  master: GameMaster;
+  gameSystem: { id: string; slug: string; title: string } | null;
+  conductedGames: number;
+}
+
+export async function apiGetModerationSummary(): Promise<{ games: number; reports: number }> {
+  return apiFetchAuth<{ games: number; reports: number }>('/moderation/summary');
+}
+
+export async function apiGetReviewQueue(page = 1): Promise<Paged<ReviewGame>> {
+  return apiFetchAuth<Paged<ReviewGame>>(`/moderation/games?page=${page}`);
+}
+
+/** updatedAt — версія, яку бачив модератор: змінену відтоді гру сервер не схвалить. */
+export async function apiApproveGame(id: string, updatedAt: string): Promise<void> {
+  await apiFetchAuth(`/moderation/games/${id}/approve`, { method: 'POST', body: JSON.stringify({ updatedAt }) });
+}
+
+export async function apiReturnGame(id: string, reason: string): Promise<void> {
+  await apiFetchAuth(`/moderation/games/${id}/return`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
+export async function apiRemoveGame(id: string, reason: string): Promise<void> {
+  await apiFetchAuth(`/moderation/games/${id}/remove`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
+export type ReportTarget = 'GAME' | 'USER';
+export type ReportReason = 'SPAM' | 'ABUSE' | 'FRAUD' | 'UNSAFE' | 'OTHER';
+
+export async function apiCreateReport(payload: {
+  targetType: ReportTarget;
+  targetId: string;
+  reason: ReportReason;
+  comment?: string;
+}): Promise<void> {
+  await apiFetchAuth('/reports', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export interface ReportGroup {
+  targetType: ReportTarget;
+  targetId: string;
+  owner: { id: string; displayName: string; status: AuthUser['status'] } | null;
+  /** Який вигляд об'єкт має зараз; null, якщо його вже стерли. */
+  current: { title: string; text: string; isPublic: boolean; url: string } | null;
+  reports: Array<{
+    id: string;
+    reason: ReportReason;
+    comment: string | null;
+    snapshot: { title: string; text: string } | null;
+    createdAt: string;
+    reporter: { id: string; displayName: string };
+  }>;
+}
+
+export async function apiGetReports(page = 1): Promise<Paged<ReportGroup>> {
+  return apiFetchAuth<Paged<ReportGroup>>(`/moderation/reports?page=${page}`);
+}
+
+export async function apiResolveReports(targetType: ReportTarget, targetId: string, accepted: boolean): Promise<void> {
+  await apiFetchAuth('/moderation/reports/resolve', {
+    method: 'POST',
+    body: JSON.stringify({ targetType, targetId, accepted }),
   });
 }
 
@@ -1014,4 +1268,55 @@ export async function apiUpdateCommunity(
 
 export async function apiDeleteCommunity(id: string): Promise<void> {
   await apiFetchAuth<void>(`/communities/${id}`, { method: 'DELETE' });
+}
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+
+export type NotificationType =
+  | 'APPLICATION_SUBMITTED'
+  | 'APPLICATION_WITHDRAWN'
+  | 'APPLICATION_APPROVED'
+  | 'APPLICATION_REJECTED'
+  | 'PLAYER_REMOVED'
+  | 'GAME_RESCHEDULED'
+  | 'GAME_CANCELLED'
+  | 'GAME_APPROVED'
+  | 'GAME_RETURNED'
+  | 'GAME_REMOVED';
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  gameTitle: string;
+  playerName: string | null;
+  previousStartsAt: string | null;
+  startsAt: string | null;
+  /** Причина відмови, виключення чи скасування, якщо майстер її вказав. */
+  reason: string | null;
+  url: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationPage {
+  items: NotificationItem[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+export async function apiGetNotifications(page = 1): Promise<NotificationPage> {
+  return apiFetchAuth<NotificationPage>(`/notifications?page=${page}&take=20`);
+}
+
+export async function apiGetUnreadNotifications(): Promise<{ count: number }> {
+  return apiFetchAuth<{ count: number }>('/notifications/unread-count');
+}
+
+/** Без списку позначає прочитаними всі сповіщення. Повертає, скільки лишилось. */
+export async function apiReadNotifications(ids?: string[]): Promise<{ count: number }> {
+  return apiFetchAuth<{ count: number }>('/notifications/read', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
 }

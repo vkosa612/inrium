@@ -21,6 +21,8 @@
     "uploads:cleanup": "ts-node --transpile-only scripts/cleanup-orphan-uploads.ts",
     "ops:sessions-cleanup": "node dist-scripts/scripts/cleanup-sessions.js",
     "ops:uploads-cleanup": "node dist-scripts/scripts/cleanup-orphan-uploads.js",
+    "admin:grant": "ts-node --transpile-only scripts/grant-admin.ts",
+    "ops:grant-admin": "node dist-scripts/scripts/grant-admin.js",
     "ops:seed": "node dist-scripts/prisma/seed.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

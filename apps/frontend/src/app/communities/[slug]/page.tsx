@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
@@ -6,8 +5,11 @@ import Footer from '@/components/Footer';
 import { apiGetCommunityBySlug, resolveMediaUrl } from '@/lib/api';
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -26,12 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CommunityDetailPage({ params }: Props) {
   const { slug } = await params;
 
-  let community;
-  try {
-    community = await apiGetCommunityBySlug(slug);
-  } catch {
-    notFound();
-  }
+  const community = await orNotFound(apiGetCommunityBySlug(slug));
 
   const coverSrc = resolveMediaUrl(community.coverImageUrl);
 

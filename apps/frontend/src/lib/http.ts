@@ -25,6 +25,15 @@ export function getBaseUrl(): string {
   return process.env.NEXT_PUBLIC_API_URL ?? '/api';
 }
 
+export const INTERNAL_KEY_HEADER = 'x-internal-key';
+
+/** Спільний із backend секрет; у браузері завжди undefined (змінна без префікса NEXT_PUBLIC_). */
+export function internalApiSecret(): string | undefined {
+  if (IS_BROWSER) return undefined;
+  if (process.env.INTERNAL_API_SECRET) return process.env.INTERNAL_API_SECRET;
+  return process.env.NODE_ENV === 'production' ? undefined : 'dev-only-internal-secret-do-not-use-in-production';
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data: T;
@@ -145,6 +154,9 @@ async function sendOnce(path: string, init: RequestInit, forceCsrf: boolean): Pr
   if (IS_BROWSER && UNSAFE_METHODS.has(methodOf(init))) {
     headers.set(CSRF_HEADER, await getCsrfToken(forceCsrf));
   }
+  // Рендер на сервері йде з однієї адреси за всіх відвідувачів — backend не рахує його в ліміт за IP.
+  const internalSecret = internalApiSecret();
+  if (internalSecret) headers.set(INTERNAL_KEY_HEADER, internalSecret);
   return fetch(`${getBaseUrl()}${path}`, {
     ...init,
     headers,

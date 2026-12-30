@@ -98,7 +98,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateUser = useCallback((next: AuthUser) => {
-    setUser(next);
+    // Відповідь на зміну профілю не містить похідних полів на зразок hasGames.
+    setUser((prev) => ({ ...prev, ...next }));
   }, []);
 
   const logout = useCallback(async () => {

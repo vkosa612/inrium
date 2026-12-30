@@ -23,6 +23,10 @@ const STATUS_OPTIONS: { value: ContentStatus; label: string }[] = [
 
 interface ContentFormProps {
   initial?: ContentItemAdmin;
+  /** Розділ, до якого належить форма: туди повертаємось після збереження. */
+  basePath?: string;
+  /** Режим автора блогу: лише статті, без позначки «виділений». */
+  articleOnly?: boolean;
 }
 
 function slugify(title: string): string {
@@ -65,7 +69,7 @@ const labelStyle = {
   letterSpacing: '0.05em',
 };
 
-export default function ContentForm({ initial }: ContentFormProps) {
+export default function ContentForm({ initial, basePath = '/admin/content', articleOnly = false }: ContentFormProps) {
   const router = useRouter();
   const isEdit = !!initial;
 
@@ -109,18 +113,18 @@ export default function ContentForm({ initial }: ContentFormProps) {
       content: content.trim(),
       coverImageUrl: isEdit ? coverImageUrl.trim() : (coverImageUrl.trim() || undefined),
       ...coverFocusToPayload(coverFocus),
-      isFeatured,
+      isFeatured: articleOnly ? undefined : isFeatured,
     };
 
     try {
       if (isEdit && initial) {
         await apiUpdateContent(initial.id, payload);
         setSuccess('Збережено!');
-        setTimeout(() => router.push('/admin/content'), 1000);
+        setTimeout(() => router.push(basePath), 1000);
       } else {
         const created = await apiCreateContent(payload);
         setSuccess('Створено!');
-        setTimeout(() => router.push(`/admin/content/${created.id}/edit`), 800);
+        setTimeout(() => router.push(`${basePath}/${created.id}/edit`), 800);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Невідома помилка');
@@ -159,8 +163,8 @@ export default function ContentForm({ initial }: ContentFormProps) {
       </div>
 
       {/* Type + Status row */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-        <div>
+      <div style={{ display: 'grid', gridTemplateColumns: articleOnly ? '1fr' : '1fr 1fr', gap: 16 }}>
+        {!articleOnly && <div>
           <label style={labelStyle}>Тип *</label>
           <select
             style={inputStyle}
@@ -174,7 +178,7 @@ export default function ContentForm({ initial }: ContentFormProps) {
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
-        </div>
+        </div>}
         <div>
           <label style={labelStyle}>Статус *</label>
           <select
@@ -222,7 +226,7 @@ export default function ContentForm({ initial }: ContentFormProps) {
       />
 
       {/* Featured checkbox */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {!articleOnly && <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <input
           type="checkbox"
           id="isFeatured"
@@ -233,7 +237,7 @@ export default function ContentForm({ initial }: ContentFormProps) {
         <label htmlFor="isFeatured" style={{ fontSize: 14, color: 'var(--text-dim)', cursor: 'pointer' }}>
           Виділений матеріал (featured)
         </label>
-      </div>
+      </div>}
 
       {/* Messages */}
       {error && (
@@ -251,7 +255,7 @@ export default function ContentForm({ initial }: ContentFormProps) {
       <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', paddingTop: 8 }}>
         <button
           type="button"
-          onClick={() => router.push('/admin/content')}
+          onClick={() => router.push(basePath)}
           style={{
             padding: '10px 20px',
             borderRadius: 8,

@@ -1,3 +1,5 @@
+import type { MyGameItem } from '@/lib/api';
+
 export const GAME_STATUS_LABEL: Record<string, string> = {
   DRAFT: 'Чернетка',
   OPEN: 'Відкрита',
@@ -6,6 +8,25 @@ export const GAME_STATUS_LABEL: Record<string, string> = {
   FINISHED: 'Завершена',
   CANCELLED: 'Скасована',
 };
+
+type ManagedState = Pick<MyGameItem, 'status' | 'reviewStatus' | 'reviewReason' | 'removedAt' | 'removedReason'>;
+
+/** Стан гри для майстра й адміна: рішення модератора важливіше за статус набору. */
+export function managedGameState(game: ManagedState): { label: string; tone: 'ok' | 'wait' | 'bad'; note: string | null } {
+  if (game.removedAt) return { label: 'Прибрана модератором', tone: 'bad', note: game.removedReason };
+  if (game.status === 'DRAFT' && game.reviewStatus === 'RETURNED') {
+    return { label: 'Потрібні правки', tone: 'bad', note: game.reviewReason };
+  }
+  if (game.status !== 'CANCELLED' && game.reviewStatus === 'PENDING') {
+    return { label: 'На перевірці', tone: 'wait', note: null };
+  }
+  return { label: GAME_STATUS_LABEL[game.status] ?? game.status, tone: 'ok', note: null };
+}
+
+/** Чи відкриється сторінка гри на сайті для всіх. */
+export function hasPublicPage(game: Pick<MyGameItem, 'status' | 'reviewStatus' | 'removedAt'>): boolean {
+  return !['DRAFT', 'CANCELLED'].includes(game.status) && game.reviewStatus === 'APPROVED' && !game.removedAt;
+}
 
 /** Статус набору на публічних сторінках */
 export const RECRUITMENT_STATUS_LABEL: Record<string, string> = {
@@ -22,6 +43,7 @@ export const APPLICATION_STATUS_LABEL: Record<string, string> = {
   REJECTED: 'Відхилено',
   CANCELLED: 'Скасовано',
   REMOVED: 'Виключено майстром',
+  CLOSED: 'Закрито',
 };
 
 export const APPLICATION_STATUS_COLOR: Record<string, string> = {
@@ -30,6 +52,16 @@ export const APPLICATION_STATUS_COLOR: Record<string, string> = {
   REJECTED: '#ef4444',
   CANCELLED: '#6b7280',
   REMOVED: '#a855f7',
+  CLOSED: '#6b7280',
+};
+
+export const APPLICATION_EVENT_LABEL: Record<string, string> = {
+  APPLICATION_SUBMITTED: 'Заявку подано',
+  APPLICATION_WITHDRAWN: 'Заявку відкликано',
+  APPLICATION_APPROVED: 'Заявку схвалено',
+  APPLICATION_REJECTED: 'Заявку відхилено',
+  PLAYER_REMOVED: 'Гравця виключено',
+  APPLICATION_CLOSED: 'Заявку закрито без рішення',
 };
 
 export function recruitmentStatusLabel(status: string): string {
@@ -42,24 +74,6 @@ export function formatApprovedPlayerNames(names: string[], maxVisible = 3): stri
   if (names.length <= maxVisible) return names.join(', ');
   const visible = names.slice(0, maxVisible).join(', ');
   return `${visible}… +${names.length - maxVisible}`;
-}
-
-export function formatGameDate(d: string | null | undefined): string {
-  if (!d) return 'Дата уточнюється';
-  return new Date(d).toLocaleString('uk-UA', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-export function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function slugifyTitle(title: string): string {

@@ -19,11 +19,21 @@ export function canCreateGames(role: AuthUser['role']): boolean {
   return role === 'GAME_MASTER' || role === 'ADMIN';
 }
 
-export function userMenuLinks(role: AuthUser['role']): NavLink[] {
+export function canModerate(user: Pick<AuthUser, 'role' | 'isModerator'>): boolean {
+  return user.role === 'ADMIN' || Boolean(user.isModerator);
+}
+
+export function canWriteArticles(user: Pick<AuthUser, 'role' | 'isAuthor'>): boolean {
+  return user.role === 'ADMIN' || user.role === 'EDITOR' || Boolean(user.isAuthor);
+}
+
+export function userMenuLinks({ role, hasGames, isModerator, isAuthor }: AuthUser): NavLink[] {
   return [
     { label: 'Профіль', href: '/profile' },
     { label: 'Мої заявки', href: '/my/applications' },
-    ...(canCreateGames(role) ? [{ label: 'Мої ігри', href: '/my/games' }] : []),
+    ...(canCreateGames(role) || hasGames ? [{ label: 'Мої ігри', href: '/my/games' }] : []),
+    ...(isAuthor ? [{ label: 'Мої статті', href: '/my/articles' }] : []),
+    ...(canModerate({ role, isModerator }) ? [{ label: 'Модерація', href: '/moderation' }] : []),
     ...(role === 'ADMIN' || role === 'EDITOR' ? [{ label: 'Адмінка', href: '/admin' }] : []),
   ];
 }

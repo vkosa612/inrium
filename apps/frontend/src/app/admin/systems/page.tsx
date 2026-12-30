@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AdminRouteShell from '@/components/admin/AdminRouteShell';
@@ -10,10 +11,6 @@ import { formatApiError } from '@/lib/formatApiError';
 
 const STATUS_LABEL: Record<string, string> = { DRAFT: 'Чернетка', PUBLISHED: 'Опубліковано', ARCHIVED: 'Архів' };
 const STATUS_COLOR: Record<string, string> = { DRAFT: '#6b7280', PUBLISHED: '#10b981', ARCHIVED: '#ef4444' };
-
-function formatDate(d: string) {
-  return new Date(d).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 function AdminSystemsContent() {
   const [items, setItems] = useState<GameSystem[]>([]);
@@ -111,7 +108,7 @@ function AdminSystemsContent() {
                           {STATUS_LABEL[item.status]}
                         </span>
                       </td>
-                      <td style={{ padding: '12px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDate(item.updatedAt)}</td>
+                      <td style={{ padding: '12px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatKyivDate(item.updatedAt, 'short')}</td>
                       <td style={{ padding: '12px 16px' }}>
                         <div style={{ display: 'flex', gap: 8 }}>
                           <Link href={`/admin/systems/${item.id}/edit`} style={{ padding: '5px 12px', background: 'rgba(255,218,85,0.14)', border: '1px solid rgba(255,218,85,0.35)', borderRadius: 6, color: 'var(--accent-text)', fontSize: 12, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>Редагувати</Link>

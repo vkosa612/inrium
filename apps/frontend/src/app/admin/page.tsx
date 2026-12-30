@@ -36,7 +36,10 @@ function buildStatCards(stats: AdminStats | null): StatCard[] {
 const QUICK_LINKS = [
   { label: 'Контент', desc: 'Новини, статті та матеріали', href: '/admin/content', icon: '📋', soon: false },
   { label: 'Ігрові системи', desc: 'Огляди та описи систем', href: '/admin/systems', icon: '🎲', soon: false },
-  { label: 'Користувачі', desc: 'Ролі та акаунти', href: '/admin/users', icon: '👤', soon: false },
+  { label: 'Користувачі', desc: 'Ролі, права та блокування', href: '/admin/users', icon: '👤', soon: false },
+  { label: 'Ігри', desc: 'Усі ігри сайту', href: '/admin/games', icon: '🗓️', soon: false },
+  { label: 'Модерація', desc: 'Перевірка ігор і скарги', href: '/moderation', icon: '🛡️', soon: false },
+  { label: 'Журнал дій', desc: 'Хто, що і коли змінив', href: '/admin/actions', icon: '🧾', soon: false },
   { label: 'Спільноти', desc: 'Керування спільнотами', href: '/admin/communities', icon: '👥', soon: false },
   { label: 'Головна сторінка', desc: 'Блоки та виділений контент', href: '/admin/home-blocks', icon: '🏠', soon: false },
   { label: 'Банер головної', desc: 'Візуальний конструктор слайдів', href: '/admin/home-banner', icon: '🖼️', soon: false },
@@ -44,7 +47,7 @@ const QUICK_LINKS = [
 ];
 
 // Розділи, доступні лише ADMIN (редактору не показуємо посилання, що ведуть на Доступ заборонено).
-const ADMIN_ONLY_LINKS = new Set(['/admin/users', '/admin/communities']);
+const ADMIN_ONLY_LINKS = new Set(['/admin/users', '/admin/games', '/moderation', '/admin/actions', '/admin/communities']);
 
 function AdminDashboardContent() {
   const { user } = useAuth();

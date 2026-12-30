@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AdminActionsModule } from '../admin-actions/admin-actions.module';
+import { GamesModule } from '../games/games.module';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
 @Module({
+  imports: [GamesModule, AdminActionsModule],
   controllers: [UsersController],
   providers: [UsersService],
 })

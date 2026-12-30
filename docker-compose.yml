@@ -38,6 +38,8 @@ services:
     environment:
       UPLOADS_DIR: /app/uploads
       NODE_ENV: ${NODE_ENV:-production}
+      # Куди backend повідомляє про змінені сторінки (скидання кешу Next.js).
+      FRONTEND_INTERNAL_URL: http://frontend:3000
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,6 +88,8 @@ services:
     environment:
       NODE_ENV: production
       BACKEND_URL: http://backend:4200/api
+      # Єдиний спільний із backend секрет. Дефолт лише для розробки: production-backend його відхиляє.
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-dev-only-internal-secret-do-not-use-in-production}
     ports:
       - '${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000'
     depends_on:

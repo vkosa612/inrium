@@ -3,8 +3,6 @@ import Link from 'next/link';
 import StaticInfoPage from '@/components/StaticInfoPage';
 import { CONTACTS } from '@/lib/site-config';
 
-export const dynamic = 'force-dynamic';
-
 export const metadata: Metadata = {
   title: 'Реклама — INRIUM',
   description: 'Розміщення матеріалів та партнерство на INRIUM.',

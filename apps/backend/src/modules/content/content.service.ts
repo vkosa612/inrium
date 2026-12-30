@@ -1,10 +1,12 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ContentStatus, Prisma } from '@prisma/client';
+import { ContentStatus, ContentType, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { UserPublic } from '../auth/types/auth-response.type';
 import type { CreateContentDto } from './dto/create-content.dto';
 import type { UpdateContentDto } from './dto/update-content.dto';
 import type { ContentQueryDto } from './dto/content-query.dto';
@@ -98,12 +100,13 @@ export class ContentService {
 
   // ── Admin reads ─────────────────────────────────────────────────────────────
 
-  async adminList(query: AdminContentQueryDto) {
+  async adminList(query: AdminContentQueryDto, own: Prisma.ContentItemWhereInput = {}) {
     const { type, status, page = 1, limit = 20, search } = query;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ContentItemWhereInput = {
       ...(type && { type }),
+      ...own,
       ...(status && { status }),
       ...(search && {
         OR: [
@@ -136,9 +139,44 @@ export class ContentService {
     return item;
   }
 
+  // ── Blog authors ────────────────────────────────────────────────────────────
+
+  myArticles(query: AdminContentQueryDto, user: UserPublic) {
+    return this.adminList(query, { authorId: user.id, type: ContentType.ARTICLE });
+  }
+
+  async myArticle(id: string, user: UserPublic) {
+    const item = await this.prisma.contentItem.findFirst({
+      where: { id, authorId: user.id, type: ContentType.ARTICLE },
+      select: CONTENT_WITH_BODY,
+    });
+    if (!item) throw new NotFoundException('Статтю не знайдено');
+    return item;
+  }
+
+  /**
+   * Автор без ролі редактора працює лише з власними статтями. Тип і місце на головній вирішує редакція,
+   * тому незмінені значення пропускаємо (форма надсилає їх завжди), а змінені відхиляємо.
+   */
+  private assertMayWrite(
+    user: UserPublic,
+    dto: UpdateContentDto,
+    existing: { authorId: string | null; type: ContentType; isFeatured: boolean },
+  ): void {
+    if (user.role === UserRole.ADMIN || user.role === UserRole.EDITOR) return;
+    if (existing.authorId !== user.id) throw new ForbiddenException('Змінювати можна лише власні статті');
+    if (existing.type !== ContentType.ARTICLE || (dto.type ?? existing.type) !== ContentType.ARTICLE) {
+      throw new ForbiddenException('Автор може писати лише статті');
+    }
+    if ((dto.isFeatured ?? existing.isFeatured) !== existing.isFeatured) {
+      throw new ForbiddenException('Матеріали на головній обирає редакція');
+    }
+  }
+
   // ── CMS mutations ───────────────────────────────────────────────────────────
 
-  async create(dto: CreateContentDto, authorId: string) {
+  async create(dto: CreateContentDto, user: UserPublic) {
+    this.assertMayWrite(user, dto, { authorId: user.id, type: dto.type, isFeatured: false });
     const slug = dto.slug?.trim() || generateSlug(dto.title);
 
     // Check slug uniqueness
@@ -163,16 +201,17 @@ export class ContentService {
         ...coverFocusCreateData(dto),
         isFeatured: dto.isFeatured ?? false,
         publishedAt,
-        authorId,
+        authorId: user.id,
         categoryId: dto.categoryId,
       },
       select: CONTENT_WITH_BODY,
     });
   }
 
-  async update(id: string, dto: UpdateContentDto) {
+  async update(id: string, dto: UpdateContentDto, user: UserPublic) {
     const existing = await this.prisma.contentItem.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException(`Content "${id}" not found`);
+    this.assertMayWrite(user, dto, existing);
 
     // Slug change: check uniqueness
     if (dto.slug && dto.slug !== existing.slug) {
@@ -217,9 +256,10 @@ export class ContentService {
     });
   }
 
-  async remove(id: string) {
+  async remove(id: string, user: UserPublic) {
     const existing = await this.prisma.contentItem.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException(`Content "${id}" not found`);
+    this.assertMayWrite(user, {}, existing);
     await this.prisma.contentItem.delete({ where: { id } });
   }
 }
