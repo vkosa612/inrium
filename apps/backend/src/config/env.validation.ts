@@ -152,6 +152,9 @@ export const envValidationSchema = Joi.object({
   // Rate limiting (global baseline; auth-specific limits — у коді AuthService)
   THROTTLE_TTL: Joi.number().default(60000),
   THROTTLE_LIMIT: Joi.number().default(100),
+  THROTTLE_PUBLIC_READ_LIMIT: Joi.number().default(300),
+  INTERNAL_SSR_SECRET: Joi.string().min(16).optional().allow(''),
+  REMOVAL_COOLDOWN_DAYS: Joi.number().integer().min(0).max(365).default(7),
 
   // CAPTCHA
   CAPTCHA_PROVIDER: Joi.string().valid('none', 'turnstile', 'hcaptcha', 'test').default('none'),

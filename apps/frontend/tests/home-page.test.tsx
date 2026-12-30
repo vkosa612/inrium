@@ -3,15 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser, GameListItem } from '@/lib/api';
 
 const auth = vi.hoisted(() => ({ value: { user: null as unknown, isLoading: false, logout: async () => {} } }));
-const api = vi.hoisted(() => ({ home: vi.fn(), blocks: vi.fn(), banner: vi.fn() }));
+const api = vi.hoisted(() => ({ home: vi.fn(), blocks: vi.fn(), banner: vi.fn(), games: vi.fn(), systems: vi.fn() }));
 
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/games/x', useRouter: () => ({ push: () => {} }) }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/games/x',
+  useRouter: () => ({ push: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof import('@/lib/api')>()),
   apiGetHome: api.home,
   apiGetHomeBlocks: api.blocks,
   apiGetHomeBannerSlides: api.banner,
+  apiGetGames: api.games,
+  apiGetSystems: api.systems,
 }));
 
 import HomePage from '@/app/page';
@@ -29,7 +35,7 @@ const emptyHome = {
   stats: { news: 0, articles: 0, systems: 0, help: 0, games: 0, communities: 0 },
 };
 const block = (type: string, position: number) => ({ id: type, type, title: `Блок ${type}`, subtitle: null, position, enabled: true });
-const page = async () => renderToStaticMarkup(await HomePage());
+const page = async () => renderToStaticMarkup(await HomePage({}));
 
 describe('шапка за ролями', () => {
   const header = (role: AuthUser['role'] | null) => {
@@ -38,11 +44,11 @@ describe('шапка за ролями', () => {
   };
 
   it.each([
-    [null, ['/login', '/register'], ['/profile', '/my/games', '/my/games/new', '/admin']],
-    ['PLAYER', ['/profile', '/my/applications'], ['/login', '/my/games', '/my/games/new', '/admin']],
-    ['GAME_MASTER', ['/profile', '/my/games', '/my/games/new'], ['/login', '/admin']],
-    ['EDITOR', ['/profile', '/admin'], ['/login', '/my/games', '/my/games/new']],
-    ['ADMIN', ['/profile', '/my/games', '/my/games/new', '/admin'], ['/login']],
+    [null, ['/login', '/register'], ['/profile', '/my/games', '/my/games/new', '/my/notifications', '/admin']],
+    ['PLAYER', ['/profile', '/my/applications', '/my/notifications'], ['/login', '/my/games', '/my/games/new', '/admin']],
+    ['GAME_MASTER', ['/profile', '/my/games', '/my/games/new', '/my/notifications'], ['/login', '/admin']],
+    ['EDITOR', ['/profile', '/admin', '/my/notifications'], ['/login', '/my/games', '/my/games/new']],
+    ['ADMIN', ['/profile', '/my/games', '/my/games/new', '/admin', '/my/notifications'], ['/login']],
   ] as const)('%s', (role, present, absent) => {
     const html = header(role);
     for (const href of present) expect(html).toContain(`href="${href}"`);
@@ -60,7 +66,8 @@ describe('картка гри', () => {
   it('показує реальні дані за київським часом', () => {
     const html = renderToStaticMarkup(<GameCard game={game} />);
     expect(html).toContain('23.10.2026, 19:59');
-    expect(html).toContain('1 / 4 гравців');
+    expect(html).toContain('1/4');
+    expect(html).toContain('Безкоштовно');
     expect(html.match(/<i/g)?.length).toBe(4);
     expect(html.match(/is-taken/g)).toHaveLength(1);
     expect(html).toContain('href="/games/g"');
@@ -81,6 +88,8 @@ describe('секції головної', () => {
     api.home.mockResolvedValue({ ...emptyHome, games: [game] });
     api.blocks.mockResolvedValue([block('HELP', 1), block('GAMES', 5), block('LATEST_NEWS', 2)]);
     api.banner.mockResolvedValue([]);
+    api.games.mockResolvedValue({ items: [game], total: 1, page: 1, limit: 6, totalPages: 1, hasNextPage: false, hasPrevPage: false });
+    api.systems.mockResolvedValue({ items: [], total: 0, page: 1, limit: 100, totalPages: 0, hasNextPage: false, hasPrevPage: false });
   });
 
   it('порядок за position, порожні секції не ламають сторінку', async () => {
@@ -99,9 +108,10 @@ describe('секції головної', () => {
   });
 
   it('API недоступний → стандартні секції та заглушка банера', async () => {
-    for (const fn of [api.home, api.blocks, api.banner]) fn.mockRejectedValue(new Error('down'));
+    for (const fn of [api.home, api.blocks, api.banner, api.games, api.systems]) fn.mockRejectedValue(new Error('down'));
     const html = await page();
-    expect(html).toContain('Оголошень про ігри поки немає');
+    expect(html).toContain('Не вдалося завантажити ігри');
+    expect(html).not.toContain('Оголошень про ігри поки немає');
     expect(html).toContain('home-banner-fallback');
     expect(html).toContain('home-hero-editorial');
   });

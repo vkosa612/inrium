@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -7,15 +8,22 @@ import { HomeBannerFallback } from '@/components/HomeBanner';
 import BannerSlider from '@/components/banner/BannerSlider';
 import Icon from '@/components/Icon';
 import { CommunityCard, ContentCard, FeedItem, GameCard, ListItem, SystemCard } from '@/components/home/HomeCards';
+import GameFilters from '@/components/games/GameFilters';
+import ApiErrorState from '@/components/ApiErrorState';
+import { apiErrorMessage } from '@/lib/api-error';
+import { gameFiltersToQuery, gamesCatalogHref, hasActiveGameFilters, readGameFilters } from '@/lib/game-filters';
 import { isSparseBannerDocument } from '@/lib/banner-document';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
 import type { HeroMedia } from '@/components/banner/EditorialHero';
 import {
+  apiGetGames,
   apiGetHome,
   apiGetHomeBannerSlides,
   apiGetHomeBlocks,
+  apiGetSystems,
   resolveMediaUrl,
   type ContentItem,
+  type GameListItem,
   type HomeData,
   type HomePageBlock,
 } from '@/lib/api';
@@ -78,11 +86,21 @@ function Feed({ items }: { items: ContentItem[] }) {
   return <div className="home-feed">{items.map((item) => <FeedItem key={item.id} item={item} />)}</div>;
 }
 
-export default async function HomePage() {
-  const [data, blocks, slides] = await Promise.all([
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const filters = readGameFilters(searchParams ? await searchParams : {});
+  const [data, blocks, slides, gamesResult, systemsResult] = await Promise.all([
     apiGetHome().catch(() => null),
     apiGetHomeBlocks().catch(() => DEFAULT_HOME_BLOCKS),
     apiGetHomeBannerSlides().catch(() => []),
+    apiGetGames({ ...gameFiltersToQuery(filters), page: 1, limit: 6 }).then(
+      (result) => ({ ok: true as const, result }),
+      (error: unknown) => ({ ok: false as const, error }),
+    ),
+    apiGetSystems({ limit: 100 }).catch(() => null),
   ]);
 
   const home: HomeData = {
@@ -100,7 +118,12 @@ export default async function HomePage() {
   const coveredRail = railItems.filter((item) => item.coverImageUrl);
   const rail = (coveredRail.length > 0 ? coveredRail : railItems).slice(0, 8);
   const coverItem = rail.find((item) => item.coverImageUrl) ?? null;
-  const coverGame = home.games.find((game) => game.coverImageUrl) ?? null;
+  const gamesFailed = !gamesResult.ok;
+  const listedGames: GameListItem[] = gamesResult.ok ? gamesResult.result.items : [];
+  const listedGamesCount = gamesResult.ok ? gamesResult.result.total : 0;
+  const gameSystems = systemsResult?.items.map((system) => ({ id: system.id, title: system.title })) ?? [];
+  const gamesFiltered = hasActiveGameFilters(filters);
+  const coverGame = listedGames.find((game) => game.coverImageUrl) ?? home.games.find((game) => game.coverImageUrl) ?? null;
   const coverItemSrc = resolveMediaUrl(coverItem?.coverImageUrl);
   const coverGameSrc = resolveMediaUrl(coverGame?.coverImageUrl);
   const heroMedia: HeroMedia | null = coverItem && coverItemSrc
@@ -113,8 +136,30 @@ export default async function HomePage() {
     switch (block.type) {
       case 'GAMES':
         return (
-          <Section key={block.id} title={block.title} href="/games" linkLabel="Усі ігри" count={home.stats.games} primary empty={home.games.length === 0 && 'Оголошень про ігри поки немає'}>
-            <div className="home-games">{home.games.map((game) => <GameCard key={game.id} game={game} />)}</div>
+          <Section
+            key={block.id}
+            title={block.title}
+            href={gamesCatalogHref(filters)}
+            linkLabel="Усі ігри"
+            count={listedGamesCount}
+            primary
+          >
+            <Suspense fallback={null}>
+              <GameFilters systems={gameSystems} variant="home" />
+            </Suspense>
+            {gamesFailed ? (
+              <ApiErrorState
+                title="Не вдалося завантажити ігри"
+                message={apiErrorMessage(gamesResult.ok ? null : gamesResult.error, 'Сервер ігор тимчасово недоступний.')}
+                retryHref="/"
+              />
+            ) : listedGames.length === 0 ? (
+              <p className="home-section__empty">
+                {gamesFiltered ? 'За цими фільтрами ігор не знайдено' : 'Оголошень про ігри поки немає'}
+              </p>
+            ) : (
+              <div className="home-games">{listedGames.map((game) => <GameCard key={game.id} game={game} />)}</div>
+            )}
           </Section>
         );
       case 'FEATURED_GRID':

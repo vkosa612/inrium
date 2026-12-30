@@ -5,8 +5,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { UserRole, UserStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { assertNotLastActiveAdmin } from './last-admin';
 import type { UserPublic } from '../auth/types/auth-response.type';
 import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { DeleteAccountDto } from './dto/delete-account.dto';
@@ -112,21 +114,34 @@ export class UsersService {
       throw new UnauthorizedException('Невірний поточний пароль');
     }
 
-    if (user.role === UserRole.ADMIN) {
-      const adminCount = await this.prisma.user.count({
-        where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
-      });
-      if (adminCount <= 1) {
-        throw new BadRequestException('Неможливо видалити останнього адміністратора.');
-      }
-    }
-
     await this.prisma.$transaction(async (tx) => {
-      // Сесії, закладки, заявки та ігри майстра — через onDelete: Cascade у schema.
-      await tx.user.delete({ where: { id: userId } });
+      await assertNotLastActiveAdmin(tx, userId, 'delete');
+      await tx.session.deleteMany({ where: { userId } });
+      await tx.bookmark.deleteMany({ where: { userId } });
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          email: `deleted-${userId}@deleted.invalid`,
+          displayName: 'Видалений користувач',
+          passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
+          avatarUrl: null,
+          bio: null,
+          emailVerified: false,
+          emailVerificationToken: null,
+          emailVerificationExpiresAt: null,
+          passwordResetToken: null,
+          passwordResetExpiresAt: null,
+          status: UserStatus.DELETED,
+          anonymizedAt: new Date(),
+        },
+      });
+      await tx.notification.deleteMany({ where: { userId } });
     });
 
-    return { message: 'Акаунт видалено.' };
+    return {
+      message:
+        'Акаунт видалено. Персональні дані знеособлено одразу. Знеособлений рядок і історія участі зберігаються без строку автоочищення, бо від них залежить історія інших учасників.',
+    };
   }
 
   async getPublicProfile(id: string) {
@@ -169,13 +184,17 @@ export class UsersService {
   }
 
   async adminUpdateRole(userId: string, role: UserRole): Promise<UserPublic> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('Користувача не знайдено');
-
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: { role },
-      select: USER_SELECT,
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { id: userId } });
+      if (!user) throw new NotFoundException('Користувача не знайдено');
+      if (user.role === UserRole.ADMIN && role !== UserRole.ADMIN) {
+        await assertNotLastActiveAdmin(tx, userId, 'demote');
+      }
+      return tx.user.update({
+        where: { id: userId },
+        data: { role },
+        select: USER_SELECT,
+      });
     });
   }
 }

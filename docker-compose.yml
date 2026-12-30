@@ -38,6 +38,9 @@ services:
     environment:
       UPLOADS_DIR: /app/uploads
       NODE_ENV: ${NODE_ENV:-production}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      THROTTLE_PUBLIC_READ_LIMIT: ${THROTTLE_PUBLIC_READ_LIMIT:-300}
+      INTERNAL_SSR_SECRET: ${INTERNAL_SSR_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,6 +89,8 @@ services:
     environment:
       NODE_ENV: production
       BACKEND_URL: http://backend:4200/api
+      INTERNAL_SSR_SECRET: ${INTERNAL_SSR_SECRET:-}
+      TRUSTED_PROXY_HOPS: ${FRONTEND_TRUSTED_PROXY_HOPS:-0}
     ports:
       - '${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000'
     depends_on:

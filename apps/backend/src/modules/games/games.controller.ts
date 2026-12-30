@@ -172,6 +172,13 @@ export class GamesController {
     return this.gamesService.updateApplication(id, appId, 'cancel', user);
   }
 
+  @Patch(':id/leave')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Leave a game after approval' })
+  leave(@Param('id') id: string, @CurrentUser() user: UserPublic) {
+    return this.gamesService.leaveGame(id, user);
+  }
+
   @Patch(':id/applications/:appId/remove')
   @ApiBearerAuth()
   @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)

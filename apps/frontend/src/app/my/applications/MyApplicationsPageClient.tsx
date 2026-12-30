@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import { apiGetMyApplications, type MyGameApplication } from '@/lib/api';
+import { apiGetMyApplications, apiLeaveGame, type MyGameApplication } from '@/lib/api';
 import { APPLICATION_STATUS_COLOR, APPLICATION_STATUS_LABEL, formatGameDate } from '@/lib/game-labels';
 import { formatApiError } from '@/lib/formatApiError';
 
@@ -70,6 +70,32 @@ export default function MyApplicationsPageClient() {
                       {APPLICATION_STATUS_LABEL[app.status]}
                     </span>
                   </div>
+                  {app.events && app.events.length > 0 && (
+                    <ol style={{ margin: '10px 0 0', paddingLeft: 18, color: 'var(--text-muted)', fontSize: 12 }}>
+                      {app.events.map((event) => (
+                        <li key={event.id}>
+                          {event.fromStatus ? `${APPLICATION_STATUS_LABEL[event.fromStatus] ?? event.fromStatus} → ` : ''}
+                          {APPLICATION_STATUS_LABEL[event.toStatus] ?? event.toStatus}
+                          {' · '}
+                          {formatGameDate(event.createdAt)}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {app.status === 'APPROVED' && app.game.status !== 'FINISHED' && app.game.status !== 'CANCELLED' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!window.confirm('Вийти з цієї гри?')) return;
+                        void apiLeaveGame(app.game.id).then(() => load()).catch((err: unknown) => {
+                          setError(formatApiError(err, 'Не вдалося вийти з гри'));
+                        });
+                      }}
+                      style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-dim)', cursor: 'pointer' }}
+                    >
+                      Вийти з гри
+                    </button>
+                  )}
                 </li>
               );
             })}

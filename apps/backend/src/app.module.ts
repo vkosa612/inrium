@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard, isPublicReadRequest } from './common/security/app-throttler.guard';
 import { envValidationSchema } from './config/env.validation';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { CsrfGuard } from './common/security/csrf.guard';
@@ -25,6 +26,7 @@ import { EmailModule } from './modules/email/email.module';
 import { SystemsModule } from './modules/systems/systems.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { UsersModule } from './modules/users/users.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -43,8 +45,16 @@ import { PrismaModule } from './prisma/prisma.module';
       useFactory: (config: ConfigService) => ({
         throttlers: [
           {
+            name: 'default',
             ttl: config.get<number>('THROTTLE_TTL', 60000),
             limit: config.get<number>('THROTTLE_LIMIT', 100),
+            skipIf: (context) => isPublicReadRequest(context),
+          },
+          {
+            name: 'publicRead',
+            ttl: config.get<number>('THROTTLE_TTL', 60000),
+            limit: config.get<number>('THROTTLE_PUBLIC_READ_LIMIT', 300),
+            skipIf: (context) => !isPublicReadRequest(context),
           },
         ],
       }),
@@ -61,6 +71,7 @@ import { PrismaModule } from './prisma/prisma.module';
     HealthModule,
     UploadsModule,
     UsersModule,
+    NotificationsModule,
     BookmarksModule,
     GamesModule,
     HomeBlocksModule,
@@ -77,7 +88,7 @@ import { PrismaModule } from './prisma/prisma.module';
       useFactory: (reflector: Reflector) => new ResponseInterceptor(reflector),
       inject: [Reflector],
     },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

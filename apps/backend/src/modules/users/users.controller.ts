@@ -30,7 +30,7 @@ export class UsersController {
   }
 
   @Post('me/delete-account')
-  @ApiOperation({ summary: 'Permanently delete own account (hard delete)' })
+  @ApiOperation({ summary: 'Delete own account: anonymize personal data and keep game history' })
   deleteAccount(@CurrentUser() user: UserPublic, @Body() dto: DeleteAccountDto) {
     return this.usersService.deleteAccount(user.id, dto);
   }

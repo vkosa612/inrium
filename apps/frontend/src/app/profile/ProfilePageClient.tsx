@@ -21,6 +21,7 @@ import {
   type MyGameApplication,
 } from '@/lib/api';
 import { APPLICATION_STATUS_COLOR, APPLICATION_STATUS_LABEL, formatGameDate } from '@/lib/game-labels';
+import { formatDateOnly } from '@/lib/datetime';
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: 'Адміністратор',
@@ -215,7 +216,7 @@ export default function ProfilePageClient() {
 
   const avatarSrc = resolveMediaUrl(user.avatarUrl);
   const joinedDate = user.createdAt
-    ? new Date(user.createdAt).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? formatDateOnly(user.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })
     : '—';
 
   return (
@@ -416,7 +417,7 @@ export default function ProfilePageClient() {
           }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--danger)', marginBottom: 8 }}>Видалення акаунта</h3>
             <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 20, lineHeight: 1.6 }}>
-              Ця дія повністю видалить ваш акаунт і пов&apos;язані персональні дані. Відновити акаунт буде неможливо.
+              Персональні дані буде знеособлено, сесії завершено. Ігри, які ви вели, і заявки інших учасників збережуться без вашого імені. Відновити акаунт буде неможливо. Останній адміністратор не може видалити свій акаунт.
             </p>
             <form onSubmit={(e) => void handleDeleteAccount(e)} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>

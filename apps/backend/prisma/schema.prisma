@@ -58,12 +58,19 @@ enum GameStatus {
   CANCELLED
 }
 
+enum GamePriceUnit {
+  SESSION
+  CAMPAIGN
+  PLAYER_SESSION
+}
+
 enum GameApplicationStatus {
   PENDING
   APPROVED
   REJECTED
   CANCELLED
   REMOVED
+  LEFT
 }
 
 enum BookmarkTargetType {
@@ -92,6 +99,8 @@ model User {
   emailVerificationExpiresAt DateTime?
   passwordResetToken         String?   @unique
   passwordResetExpiresAt     DateTime?
+  /// Момент знеособлення після self-delete. Персональні дані вже стерті; рядок лишається для історії участі.
+  anonymizedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -101,6 +110,8 @@ model User {
   bookmarks    Bookmark[]
   gamesMastered Game[]              @relation("GameMaster")
   gameApplications GameApplication[]
+  applicationEvents GameApplicationEvent[] @relation("ApplicationEventActor")
+  notifications Notification[]
 
   @@index([role])
   @@index([status])
@@ -305,9 +316,17 @@ model Game {
   status      GameStatus @default(DRAFT)
   maxPlayers  Int?
   startsAt    DateTime?
+  /// IANA timezone локально запланованої події. Старі записи трактуються як Europe/Kyiv без зсуву timestamp.
+  timeZone    String         @default("Europe/Kyiv")
+
+  isPaid            Boolean        @default(false)
+  priceMinor        Int?
+  currency          String?
+  priceUnit         GamePriceUnit?
+  beginnerFriendly  Boolean        @default(false)
 
   masterId String
-  master   User   @relation("GameMaster", fields: [masterId], references: [id], onDelete: Cascade)
+  master   User   @relation("GameMaster", fields: [masterId], references: [id], onDelete: Restrict)
 
   systemId String?
   system   ContentItem? @relation("GameSystem", fields: [systemId], references: [id], onDelete: SetNull)
@@ -331,17 +350,51 @@ model GameApplication {
   gameId  String
   game    Game                    @relation(fields: [gameId], references: [id], onDelete: Cascade)
   userId  String
-  user    User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
   status  GameApplicationStatus   @default(PENDING)
   message String?
+  /// Коли майстер виключив гравця. Потрібно для cooldown повторної заявки.
+  removedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  events GameApplicationEvent[]
 
   @@unique([gameId, userId])
   @@index([gameId])
   @@index([userId])
   @@index([status])
+}
+
+/// Незмінна історія рішень по заявці. Поточний статус лишається на GameApplication.
+model GameApplicationEvent {
+  id            String                 @id @default(cuid())
+  applicationId String
+  application   GameApplication        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actorId       String?
+  actor         User?                  @relation("ApplicationEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  fromStatus    GameApplicationStatus?
+  toStatus      GameApplicationStatus
+  createdAt     DateTime               @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+/// Короткі внутрішні сповіщення LFG. Це не окремий notification service.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
 }
 
 // ─── Game Systems ──────────────────────────────────────────────────────────────

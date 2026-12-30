@@ -23,6 +23,7 @@ export function userMenuLinks(role: AuthUser['role']): NavLink[] {
   return [
     { label: 'Профіль', href: '/profile' },
     { label: 'Мої заявки', href: '/my/applications' },
+    { label: 'Сповіщення', href: '/my/notifications' },
     ...(canCreateGames(role) ? [{ label: 'Мої ігри', href: '/my/games' }] : []),
     ...(role === 'ADMIN' || role === 'EDITOR' ? [{ label: 'Адмінка', href: '/admin' }] : []),
   ];

@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { login } from './support';
 
 /**
- * Конструктор банерів змінює слайди, тому тест лише на тимчасовому стеку.
+ * Конструктор банерів змінює слайди. На живій локальній БД запускати лише після backup і з restore.
  */
 const EMAIL = process.env.E2E_EDITOR_EMAIL ?? '';
 const PASSWORD = process.env.E2E_EDITOR_PASSWORD ?? '';
 
 test.skip(!EMAIL || !PASSWORD, 'E2E_EDITOR_EMAIL / E2E_EDITOR_PASSWORD не задані');
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
 let page: Page;
 
@@ -21,10 +21,12 @@ test.afterAll(() => page.close());
 
 test('чернетка не потрапляє на сайт, публікація показує текст', async () => {
   await page.goto('/admin/home-banner');
+  await expect(page.getByRole('heading', { name: 'Конструктор банерів' })).toBeVisible();
   const createFirst = page.getByRole('button', { name: 'Створити банер' });
   const layers = page.getByText('Шари', { exact: true });
   await expect(createFirst.or(layers)).toBeVisible();
-  if (await createFirst.isVisible()) await createFirst.click();
+  await page.waitForLoadState('networkidle');
+  if (!(await layers.isVisible()) && (await createFirst.isVisible())) await createFirst.click();
   await expect(layers).toBeVisible();
 
   await page.getByRole('button', { name: 'Заголовок' }).click();

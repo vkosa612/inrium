@@ -123,7 +123,7 @@ export default function GameApplicationsPageClient({ gameId }: Props) {
           <div style={{ marginBottom: 24 }}>
             <h1 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 8px' }}>{game.title}</h1>
             <p style={{ margin: 0, fontSize: 14, color: 'var(--text-muted)' }}>
-              {recruitmentStatusLabel(game.status)} · {formatGameDate(game.startsAt)}
+              {recruitmentStatusLabel(game.status)} · {formatGameDate(game.startsAt, game.timeZone)}
               {game.maxPlayers != null && ` · ${game.approvedCount}/${game.maxPlayers} гравців`}
             </p>
             <Link href={`/games/${game.slug}`} style={{ fontSize: 13, color: 'var(--success)', textDecoration: 'none' }}>
@@ -152,7 +152,8 @@ export default function GameApplicationsPageClient({ gameId }: Props) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {applications.map((app) => {
               const color = APPLICATION_STATUS_COLOR[app.status] ?? '#6b7280';
-              const isPending = app.status === 'PENDING';
+              const canModerate = game?.status === 'OPEN' || game?.status === 'FULL';
+              const isPending = app.status === 'PENDING' && canModerate;
               const isApproved = app.status === 'APPROVED';
               return (
                 <article key={app.id} style={{
@@ -174,8 +175,18 @@ export default function GameApplicationsPageClient({ gameId }: Props) {
                         <p style={{ margin: '0 0 6px', fontSize: 14, color: 'var(--text-dim)', fontStyle: 'italic' }}>«{app.message}»</p>
                       )}
                       <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
-                        {new Date(app.createdAt).toLocaleString('uk-UA')}
+                        {formatGameDate(app.createdAt, game?.timeZone)}
                       </p>
+                      {app.events && app.events.length > 0 && (
+                        <ol style={{ margin: '8px 0 0', paddingLeft: 18, color: 'var(--text-muted)', fontSize: 12 }}>
+                          {app.events.map((event) => (
+                            <li key={event.id}>
+                              {event.fromStatus ? `${APPLICATION_STATUS_LABEL[event.fromStatus] ?? event.fromStatus} → ` : ''}
+                              {APPLICATION_STATUS_LABEL[event.toStatus] ?? event.toStatus}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
                     </div>
                     {isPending && (
                       <div style={{ display: 'flex', gap: 8 }}>

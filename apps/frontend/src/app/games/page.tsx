@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Suspense } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import PaginationWrapper from '@/components/PaginationWrapper';
-import { apiGetGames, resolveMediaUrl, type GameListItem } from '@/lib/api';
-import { formatApprovedPlayerNames, recruitmentStatusLabel } from '@/lib/game-labels';
-import CoverImage from '@/components/CoverImage';
-import { coverFocusFromEntity } from '@/lib/cover-focus';
+import CatalogGameCard from '@/components/games/CatalogGameCard';
+import GameFilters from '@/components/games/GameFilters';
+import { apiGetGames, apiGetSystems, type GameListItem } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
+import ApiErrorState from '@/components/ApiErrorState';
+import { gameFiltersToQuery, hasActiveGameFilters, readGameFilters } from '@/lib/game-filters';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,128 +19,42 @@ export const metadata: Metadata = {
   description: 'Відкриті настільні RPG-сесії: знайдіть гру або станьте майстром.',
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  OPEN: 'Відкрита для заявок',
-  FULL: 'Закрита для заявок',
-  IN_PROGRESS: 'Триває',
-  FINISHED: 'Завершена',
-};
-
-function formatDate(d: string | null) {
-  if (!d) return 'Дата уточнюється';
-  return new Date(d).toLocaleString('uk-UA', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function GameCard({ game }: { game: GameListItem }) {
-  const playersLine = formatApprovedPlayerNames(game.approvedPlayers ?? []);
-  const coverSrc = resolveMediaUrl(game.coverImageUrl);
-  return (
-    <Link href={`/games/${game.slug}`} style={{ textDecoration: 'none', display: 'block' }}>
-      <article
-        className="card-hover"
-        style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 14,
-          overflow: 'hidden',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        {coverSrc ? (
-          <CoverImage
-            src={coverSrc}
-            alt=""
-            focus={coverFocusFromEntity(game)}
-            height={140}
-          />
-        ) : (
-          <div
-            style={{
-              width: '100%',
-              height: 100,
-              background: 'linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(247,151,31,0.08) 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 32,
-            }}
-            aria-hidden
-          >
-            🎲
-          </div>
-        )}
-        <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              padding: '2px 10px',
-              borderRadius: 20,
-              color: 'var(--success)',
-              background: 'rgba(16,185,129,0.12)',
-              border: '1px solid rgba(16,185,129,0.25)',
-            }}
-          >
-            {STATUS_LABEL[game.status] ?? recruitmentStatusLabel(game.status)}
-          </span>
-          {game.gameSystem && (
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{game.gameSystem.title}</span>
-          )}
-        </div>
-        <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: 0 }}>{game.title}</h2>
-        <p className="line-clamp-3" style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.6, margin: 0, flex: 1 }}>
-          {game.description}
-        </p>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          <div>📅 {formatDate(game.startsAt)}</div>
-          <div style={{ marginTop: 4 }}>
-            🧙 {game.master.displayName}
-            {game.maxPlayers != null && ` · Гравці: ${game.approvedCount} / ${game.maxPlayers}`}
-          </div>
-          {playersLine && (
-            <div style={{ marginTop: 4, color: 'var(--text-dim)' }}>
-              👥 {playersLine}
-            </div>
-          )}
-        </div>
-        </div>
-      </article>
-    </Link>
-  );
-}
-
 interface Props {
-  searchParams: Promise<{ search?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function GamesPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const search = sp.search;
-  const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
+  const filters = readGameFilters(sp);
+  const page = Math.max(1, parseInt(filters.page ?? '1', 10) || 1);
 
   let items: GameListItem[] = [];
+  let total = 0;
   let totalPages = 1;
   let hasNextPage = false;
   let hasPrevPage = false;
+  let systems: Array<{ id: string; title: string }> = [];
+  let loadError: unknown = null;
 
   try {
-    const result = await apiGetGames({ search, page, limit: ITEMS_PER_PAGE });
+    const result = await apiGetGames({ ...gameFiltersToQuery(filters), page, limit: ITEMS_PER_PAGE });
     items = result.items;
+    total = result.total;
     totalPages = result.totalPages;
     hasNextPage = result.hasNextPage ?? false;
     hasPrevPage = result.hasPrevPage ?? false;
-  } catch {
-    /* non-critical */
+  } catch (error) {
+    loadError = error;
   }
+
+  try {
+    const systemList = await apiGetSystems({ limit: 100 });
+    systems = systemList.items.map((system) => ({ id: system.id, title: system.title }));
+  } catch {
+    /* Фільтр систем необов'язковий; помилка каталогу ігор обробляється окремо. */
+  }
+
+  const filtered = hasActiveGameFilters(filters);
 
   return (
     <>
@@ -148,23 +64,38 @@ export default async function GamesPage({ searchParams }: Props) {
           <h1 style={{ fontSize: 32, fontWeight: 800, marginBottom: 8 }}>Ігрові сесії</h1>
           <p style={{ color: 'var(--text-dim)', fontSize: 15, margin: 0 }}>
             Відкриті настільні RPG-ігри від майстрів спільноти
+            {total > 0 ? ` · ${total}` : ''}
           </p>
         </div>
 
-        {items.length === 0 ? (
-          <p style={{ color: 'var(--text-dim)' }}>Наразі немає відкритих ігор. Загляньте пізніше!</p>
+        <Suspense fallback={<div style={{ height: 72 }} />}>
+          <GameFilters systems={systems} />
+        </Suspense>
+
+        {loadError ? (
+          <ApiErrorState
+            title="Не вдалося завантажити каталог ігор"
+            message={apiErrorMessage(loadError, 'Сервер ігор тимчасово недоступний.')}
+            retryHref="/games"
+          />
+        ) : items.length === 0 ? (
+          <p style={{ color: 'var(--text-dim)' }}>
+            {filtered
+              ? 'За цими фільтрами ігор не знайдено. Спробуйте змінити параметри або скинути фільтри.'
+              : 'Наразі немає відкритих ігор. Загляньте пізніше!'}
+          </p>
         ) : (
           <>
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
                 gap: 20,
                 marginBottom: 32,
               }}
             >
               {items.map((game) => (
-                <GameCard key={game.id} game={game} />
+                <CatalogGameCard key={game.id} game={game} />
               ))}
             </div>
             <PaginationWrapper
@@ -172,7 +103,7 @@ export default async function GamesPage({ searchParams }: Props) {
               totalPages={totalPages}
               hasNextPage={hasNextPage}
               hasPrevPage={hasPrevPage}
-              accentColor="#10b981"
+              accentColor="var(--accent-solid)"
             />
           </>
         )}

@@ -9,6 +9,8 @@ export const TEST_PASSWORD = 'TestPass123!';
 const PASSWORD_HASH = bcrypt.hashSync(TEST_PASSWORD, 4); // низька вартість — лише для тестів
 
 const TABLES = [
+  'Notification',
+  'GameApplicationEvent',
   'GameApplication',
   'Game',
   'Bookmark',
@@ -62,7 +64,23 @@ export async function createUser(prisma: PrismaClient, options: CreateUserOption
 export async function createGame(
   prisma: PrismaClient,
   masterId: string,
-  options: Partial<Pick<Prisma.GameUncheckedCreateInput, 'title' | 'slug' | 'maxPlayers' | 'description'>> & {
+  options: Partial<
+    Pick<
+      Prisma.GameUncheckedCreateInput,
+      | 'title'
+      | 'slug'
+      | 'maxPlayers'
+      | 'description'
+      | 'gameSystemId'
+      | 'isPaid'
+      | 'priceMinor'
+      | 'currency'
+      | 'priceUnit'
+      | 'beginnerFriendly'
+      | 'startsAt'
+      | 'timeZone'
+    >
+  > & {
     status?: GameStatus;
   } = {},
 ) {
@@ -75,6 +93,14 @@ export async function createGame(
       status: options.status ?? GameStatus.OPEN,
       maxPlayers: options.maxPlayers ?? 4,
       masterId,
+      gameSystemId: options.gameSystemId,
+      isPaid: options.isPaid ?? false,
+      priceMinor: options.priceMinor,
+      currency: options.currency,
+      priceUnit: options.priceUnit,
+      beginnerFriendly: options.beginnerFriendly ?? false,
+      startsAt: options.startsAt,
+      timeZone: options.timeZone,
     },
   });
 }

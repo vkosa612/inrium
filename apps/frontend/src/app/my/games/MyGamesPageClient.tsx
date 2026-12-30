@@ -30,12 +30,16 @@ export default function MyGamesPageClient() {
     void load();
   }, [load]);
 
-  async function handleDelete(id: string, title: string) {
-    if (!confirm(`Видалити гру «${title}»?`)) return;
-    setDeletingId(id);
+  async function handleDelete(game: MyGameItem) {
+    const hasHistory = game.applicationCount > 0;
+    const message = hasHistory
+      ? `У грі «${game.title}» є заявки. Її не буде стерто: набір скасують, а історія участі збережеться. Продовжити?`
+      : `Видалити гру «${game.title}» без заявок? Цю дію не можна скасувати.`;
+    if (!confirm(message)) return;
+    setDeletingId(game.id);
     try {
-      await apiDeleteGame(id);
-      setGames((prev) => prev.filter((g) => g.id !== id));
+      await apiDeleteGame(game.id);
+      await load();
     } catch (err) {
       setError(formatApiError(err, 'Не вдалося видалити гру'));
     } finally {
@@ -90,7 +94,7 @@ export default function MyGamesPageClient() {
                     </span>
                   </div>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-                    {formatGameDate(game.startsAt)}
+                    {formatGameDate(game.startsAt, game.timeZone)}
                     {game.maxPlayers != null && ` · ${game.approvedCount}/${game.maxPlayers} гравців`}
                     {game.pendingApplicationCount > 0 && (
                       <span style={{ color: 'var(--accent-text)' }}> · {game.pendingApplicationCount} нових заявок</span>
@@ -110,7 +114,7 @@ export default function MyGamesPageClient() {
                   }}>
                     Редагувати
                   </Link>
-                  <button type="button" disabled={deletingId === game.id} onClick={() => void handleDelete(game.id, game.title)} style={{
+                  <button type="button" disabled={deletingId === game.id} onClick={() => void handleDelete(game)} style={{
                     padding: '8px 14px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.3)',
                     background: 'transparent', color: 'var(--danger)', fontSize: 13, cursor: deletingId === game.id ? 'wait' : 'pointer',
                   }}>

@@ -8,6 +8,7 @@ import {
   apiApplyToGame,
   apiCancelGameApplication,
   apiGetMyGameApplication,
+  apiLeaveGame,
   type ApplicationStatus,
   type GameApplication,
 } from '@/lib/api';
@@ -18,9 +19,12 @@ interface Props {
   gameSlug: string;
   gameStatus: string;
   masterId?: string;
+  canApply?: boolean;
 }
 
-export default function GameApplyButton({ gameId, gameSlug, gameStatus, masterId }: Props) {
+const CLOSED_STATUSES = new Set(['CANCELLED', 'REJECTED', 'REMOVED', 'LEFT']);
+
+export default function GameApplyButton({ gameId, gameSlug, gameStatus, masterId, canApply }: Props) {
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const [application, setApplication] = useState<GameApplication | null>(null);
@@ -49,8 +53,6 @@ export default function GameApplyButton({ gameId, gameSlug, gameStatus, masterId
     if (authLoading) return;
     void refresh();
   }, [authLoading, refresh]);
-
-  if (gameStatus !== 'OPEN') return null;
 
   if (user && masterId && user.id === masterId) {
     return (
@@ -93,11 +95,25 @@ export default function GameApplyButton({ gameId, gameSlug, gameStatus, masterId
     }
   }
 
+  async function handleLeave() {
+    if (!window.confirm('Вийти з цієї гри? Місце знову стане вільним.')) return;
+    setLoading(true);
+    setError('');
+    try {
+      const updated = await apiLeaveGame(gameId);
+      setApplication(updated);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не вдалося вийти з гри');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   if (authLoading || checking) {
     return <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Перевірка заявки…</p>;
   }
 
-  if (application && application.status !== 'CANCELLED' && application.status !== 'REJECTED' && application.status !== 'REMOVED') {
+  if (application && !CLOSED_STATUSES.has(application.status)) {
     const color = APPLICATION_STATUS_COLOR[application.status] ?? '#6b7280';
     const status = application.status as ApplicationStatus;
     return (
@@ -118,9 +134,26 @@ export default function GameApplyButton({ gameId, gameSlug, gameStatus, masterId
             {loading ? 'Скасування…' : 'Скасувати заявку'}
           </button>
         )}
+        {status === 'APPROVED' && gameStatus !== 'FINISHED' && gameStatus !== 'CANCELLED' && (
+          <button type="button" onClick={() => void handleLeave()} disabled={loading} style={{
+            display: 'block', marginTop: 12, padding: '10px 18px', borderRadius: 8,
+            border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-dim)',
+            fontSize: 13, cursor: loading ? 'wait' : 'pointer',
+          }}>
+            {loading ? 'Вихід…' : 'Вийти з гри'}
+          </button>
+        )}
         {error && <p style={{ color: 'var(--danger)', fontSize: 13, marginTop: 8 }}>{error}</p>}
       </div>
     );
+  }
+
+  if (gameStatus !== 'OPEN' || canApply === false) {
+    return application ? (
+      <p style={{ fontSize: 14, color: 'var(--text-muted)' }}>
+        Ваша заявка: {APPLICATION_STATUS_LABEL[application.status] ?? application.status}
+      </p>
+    ) : null;
   }
 
   return (

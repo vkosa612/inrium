@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '../styles/chrome.css';
 @import '../styles/home.css';
+@import '../styles/games.css';
 
 /* Семантичні токени. Компоненти беруть кольори лише звідси. */
 :root,

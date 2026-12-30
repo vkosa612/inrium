@@ -1,3 +1,5 @@
+import { formatDateTime, toDatetimeLocalValue as toZonedDatetimeLocalValue } from '@/lib/datetime';
+
 export const GAME_STATUS_LABEL: Record<string, string> = {
   DRAFT: 'Чернетка',
   OPEN: 'Відкрита',
@@ -22,6 +24,7 @@ export const APPLICATION_STATUS_LABEL: Record<string, string> = {
   REJECTED: 'Відхилено',
   CANCELLED: 'Скасовано',
   REMOVED: 'Виключено майстром',
+  LEFT: 'Вийшов з гри',
 };
 
 export const APPLICATION_STATUS_COLOR: Record<string, string> = {
@@ -30,6 +33,7 @@ export const APPLICATION_STATUS_COLOR: Record<string, string> = {
   REJECTED: '#ef4444',
   CANCELLED: '#6b7280',
   REMOVED: '#a855f7',
+  LEFT: '#64748b',
 };
 
 export function recruitmentStatusLabel(status: string): string {
@@ -44,22 +48,19 @@ export function formatApprovedPlayerNames(names: string[], maxVisible = 3): stri
   return `${visible}… +${names.length - maxVisible}`;
 }
 
-export function formatGameDate(d: string | null | undefined): string {
-  if (!d) return 'Дата уточнюється';
-  return new Date(d).toLocaleString('uk-UA', {
+export function formatGameDate(d: string | null | undefined, timeZone?: string | null): string {
+  return formatDateTime(d, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
   });
 }
 
-export function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+export function toDatetimeLocalValue(iso: string | null | undefined, timeZone?: string | null): string {
+  return toZonedDatetimeLocalValue(iso, timeZone);
 }
 
 export function slugifyTitle(title: string): string {

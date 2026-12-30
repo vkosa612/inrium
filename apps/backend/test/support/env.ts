@@ -33,6 +33,7 @@ export const BASE_TEST_ENV: Record<string, string> = {
   SWAGGER_ENABLED: 'false',
   THROTTLE_TTL: '60000',
   THROTTLE_LIMIT: '100000',
+  REMOVAL_COOLDOWN_DAYS: '7',
   SMTP_HOST: '',
   SMTP_FROM: '',
   BACKEND_PORT: '0',

@@ -137,6 +137,22 @@ function methodOf(init: RequestInit): string {
   return (init.method ?? 'GET').toUpperCase();
 }
 
+async function ssrIdentityHeaders(): Promise<Record<string, string>> {
+  if (IS_BROWSER) return {};
+  const headers: Record<string, string> = {};
+  const secret = process.env.INTERNAL_SSR_SECRET;
+  if (secret && secret.length >= 16) headers['X-Inrium-Internal'] = secret;
+  try {
+    const { headers: incoming } = await import('next/headers');
+    const store = await incoming();
+    const verified = store.get('x-inrium-verified-ip')?.trim();
+    if (verified) headers['X-Inrium-Client-Ip'] = verified;
+  } catch {
+    /* Поза HTTP-запитом (наприклад, під час збірки) клієнтський IP недоступний. */
+  }
+  return headers;
+}
+
 async function sendOnce(path: string, init: RequestInit, forceCsrf: boolean): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined && init.body !== null && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -144,6 +160,10 @@ async function sendOnce(path: string, init: RequestInit, forceCsrf: boolean): Pr
   }
   if (IS_BROWSER && UNSAFE_METHODS.has(methodOf(init))) {
     headers.set(CSRF_HEADER, await getCsrfToken(forceCsrf));
+  }
+  if (!IS_BROWSER) {
+    const identity = await ssrIdentityHeaders();
+    for (const [key, value] of Object.entries(identity)) headers.set(key, value);
   }
   return fetch(`${getBaseUrl()}${path}`, {
     ...init,

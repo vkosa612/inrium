@@ -6,7 +6,15 @@ import Footer from '@/components/Footer';
 import GameApplyButton from '@/components/GameApplyButton';
 import MarkdownContent from '@/components/MarkdownContent';
 import { apiGetGameBySlug, resolveMediaUrl } from '@/lib/api';
-import { recruitmentStatusLabel } from '@/lib/game-labels';
+import { apiErrorMessage, isNotFoundError } from '@/lib/api-error';
+import { formatDateTime } from '@/lib/datetime';
+import ApiErrorState from '@/components/ApiErrorState';
+import {
+  formatAvailableSeats,
+  formatGamePrice,
+  formatOccupancy,
+  recruitmentStatusLabelFor,
+} from '@/lib/game-display';
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
 import { SITE_URL } from '@/lib/site-config';
@@ -29,15 +37,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
-function formatDate(d: string | null) {
-  if (!d) return 'Дата уточнюється';
-  return new Date(d).toLocaleString('uk-UA', {
+function formatDate(d: string | null, timeZone?: string | null) {
+  return formatDateTime(d, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
   });
 }
 
@@ -51,8 +59,21 @@ export default async function GameDetailPage({ params }: Props) {
   let game;
   try {
     game = await apiGetGameBySlug(slug);
-  } catch {
-    notFound();
+  } catch (error) {
+    if (isNotFoundError(error)) notFound();
+    return (
+      <>
+        <Header />
+        <main style={{ maxWidth: 800, margin: '0 auto', padding: '40px 24px 80px' }}>
+          <ApiErrorState
+            title="Не вдалося завантажити гру"
+            message={apiErrorMessage(error, 'Сервер ігор тимчасово недоступний.')}
+            retryHref={`/games/${slug}`}
+          />
+        </main>
+        <Footer />
+      </>
+    );
   }
 
   const coverSrc = resolveMediaUrl(game.coverImageUrl);
@@ -78,8 +99,9 @@ export default async function GameDetailPage({ params }: Props) {
 
         <h1 style={{ fontSize: 32, fontWeight: 800, margin: '16px 0 8px' }}>{game.title}</h1>
         <p style={{ color: 'var(--success)', fontSize: 14, marginBottom: 24 }}>
-          {recruitmentStatusLabel(game.status)}
+          {recruitmentStatusLabelFor(game)}
         </p>
+        {game.beginnerFriendly && <p className="game-badge" style={{ display: 'inline-flex', marginBottom: 16 }}>Для новачків</p>}
 
         <div
           style={{
@@ -94,7 +116,7 @@ export default async function GameDetailPage({ params }: Props) {
             color: 'var(--text-dim)',
           }}
         >
-          <div>📅 <strong style={{ color: 'var(--text)' }}>{formatDate(game.startsAt)}</strong></div>
+          <div>📅 <strong style={{ color: 'var(--text)' }}>{formatDate(game.startsAt, game.timeZone)}</strong></div>
           <div>
             🧙 Майстер:{' '}
             <Link href={`/users/${game.master.id}`} style={{ color: 'var(--accent-text)' }}>
@@ -109,18 +131,21 @@ export default async function GameDetailPage({ params }: Props) {
               </Link>
             </div>
           )}
-          {game.maxPlayers != null && (
-            <div>
-              👥 Гравці: {game.approvedCount} / {game.maxPlayers}
-            </div>
-          )}
+          <div>
+            👥 Учасники / місткість: {formatOccupancy(game)}
+          </div>
+          <div>🎟️ {formatAvailableSeats(game)}</div>
+          <div>💳 Вартість: <strong style={{ color: 'var(--text)' }}>{formatGamePrice(game)}</strong></div>
+          <div>
+            Для новачків: {game.beginnerFriendly ? 'так, майстер приймає гравців без досвіду' : 'не позначено'}
+          </div>
         </div>
 
         <div style={{ marginBottom: 32 }}>
           <MarkdownContent content={game.description} />
         </div>
 
-        <GameApplyButton gameId={game.id} gameSlug={game.slug} gameStatus={game.status} masterId={game.master.id} />
+        <GameApplyButton gameId={game.id} gameSlug={game.slug} gameStatus={game.status} masterId={game.master.id} canApply={game.canApply} />
 
         <section style={{ marginTop: 48 }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>Учасники</h2>

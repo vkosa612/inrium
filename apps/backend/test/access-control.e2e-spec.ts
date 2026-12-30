@@ -383,14 +383,19 @@ describe('Контроль доступу (permission matrix + IDOR/BOLA)', () =
       expect((await gmClient.get(`/api/games/by-id/${ownGame.id}`)).status).toBe(401);
     });
 
-    it('після видалення акаунта ігри майстра зникають, чужі дані цілі', async () => {
+    it('після видалення акаунта ігри майстра лишаються, персональні дані знеособлено', async () => {
       const res = await gmClient.post('/api/users/me/delete-account', {
         password: 'TestPass123!',
         confirmation: 'ВИДАЛИТИ',
       });
       expect(res.status).toBe(201);
-      expect(await ctx.prisma.game.count({ where: { masterId: gm.id } })).toBe(0);
+      expect(await ctx.prisma.game.count({ where: { masterId: gm.id } })).toBeGreaterThan(0);
       expect(await ctx.prisma.game.count({ where: { id: foreignGame.id } })).toBe(1);
+      const deleted = await ctx.prisma.user.findUniqueOrThrow({ where: { id: gm.id } });
+      expect(deleted.status).toBe('DELETED');
+      expect(deleted.email).toContain('@deleted.invalid');
+      expect(deleted.displayName).toBe('Видалений користувач');
+      expect(deleted.anonymizedAt).not.toBeNull();
       expect((await gmClient.get('/api/auth/me')).status).toBe(401);
     });
 

@@ -1,7 +1,25 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { GameStatus } from '@prisma/client';
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { OCCUPANCY_FILTERS, type OccupancyFilter } from '../game-occupancy';
+
+function parseOptionalBoolean(value: unknown): unknown {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (value === true || value === 'true' || value === '1') return true;
+  if (value === false || value === 'false' || value === '0') return false;
+  return value;
+}
 
 export class GameQueryDto {
   @ApiPropertyOptional({ default: 1 })
@@ -27,10 +45,29 @@ export class GameQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   gameSystemId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   search?: string;
+
+  @ApiPropertyOptional({ enum: OCCUPANCY_FILTERS })
+  @IsOptional()
+  @IsIn(OCCUPANCY_FILTERS)
+  occupancy?: OccupancyFilter;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(({ value }) => parseOptionalBoolean(value))
+  @IsBoolean()
+  isPaid?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(({ value }) => parseOptionalBoolean(value))
+  @IsBoolean()
+  beginnerFriendly?: boolean;
 }

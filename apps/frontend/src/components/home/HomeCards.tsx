@@ -4,7 +4,13 @@ import CoverImage from '@/components/CoverImage';
 import Icon from '@/components/Icon';
 import { resolveMediaUrl, type Community, type ContentItem, type GameListItem, type GameSystem } from '@/lib/api';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
-import { recruitmentStatusLabel } from '@/lib/game-labels';
+import { formatDateOnly, formatDateTime } from '@/lib/datetime';
+import {
+  formatAvailableSeats,
+  formatGamePrice,
+  occupancyOf,
+  recruitmentStatusLabelFor,
+} from '@/lib/game-display';
 
 const TYPE_LABEL: Record<string, string> = {
   NEWS: 'Новини', ARTICLE: 'Стаття', GAME_SYSTEM: 'Ігрова система', KIT: 'Матеріал', HELP_PAGE: 'Довідка',
@@ -13,19 +19,20 @@ const TYPE_LABEL: Record<string, string> = {
 /** Більше місць — лише числом, щоб позначки не розпирали картку. */
 const MAX_SEAT_MARKS = 8;
 
-export function formatCardDate(value: string | null): string {
-  if (!value) return '';
-  return new Date(value).toLocaleDateString('uk-UA', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Kyiv',
-  });
+export function formatCardDate(value: string | null, timeZone?: string | null): string {
+  return formatDateOnly(value, { day: 'numeric', month: 'short', year: 'numeric', timeZone });
 }
 
-/** Дата й час початку гри за київським часом (сервер у Docker працює в UTC). */
-export function formatGameStart(value: string): string {
-  const date = new Date(value);
-  const day = date.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Kyiv' });
-  const time = date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
-  return `${day}, ${time}`;
+/** Дата й час початку гри в зоні події; для старих записів — Europe/Kyiv. */
+export function formatGameStart(value: string, timeZone?: string | null): string {
+  return formatDateTime(value, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  });
 }
 
 function CardMedia({ url, entity }: { url: string | null | undefined; entity: Parameters<typeof coverFocusFromEntity>[0] }) {
@@ -46,31 +53,37 @@ function Seats({ taken, total }: { taken: number; total: number | null }) {
           {Array.from({ length: total }, (_, i) => <i key={i} className={i < taken ? 'is-taken' : undefined} />)}
         </span>
       )}
-      <span>{taken} / {total} гравців</span>
+      <span>{taken}/{total}</span>
     </>
   );
 }
 
 export function GameCard({ game }: { game: GameListItem }) {
+  const occupancy = occupancyOf(game);
   return (
     <article className="home-card home-card--game">
       <CardMedia url={game.coverImageUrl} entity={game} />
       {game.gameSystem && <div className="home-card__band">{game.gameSystem.title}</div>}
       <div className="home-card__body">
         <div className="home-card__head">
-          {game.startsAt && <time dateTime={game.startsAt} className="home-card__date">{formatGameStart(game.startsAt)}</time>}
+          {game.startsAt && <time dateTime={game.startsAt} className="home-card__date">{formatGameStart(game.startsAt, game.timeZone)}</time>}
           <h3 className="home-card__title">{game.title}</h3>
         </div>
         <div className="home-card__meta">
-          <span className={`home-card__status${game.status === 'OPEN' ? ' is-open' : ''}`}>{recruitmentStatusLabel(game.status)}</span>
+          <span className={`home-card__status${occupancy.canApply ? ' is-open' : ''}`}>{recruitmentStatusLabelFor(game)}</span>
+          {game.beginnerFriendly && <span className="game-badge">Для новачків</span>}
         </div>
+        <p className="catalog-game-card__price">{formatGamePrice(game)}</p>
         <p className="home-card__text line-clamp-3">{game.description}</p>
         <div className="home-card__footer">
           <div className="home-card__master">
             <Avatar name={game.master.displayName} src={game.master.avatarUrl} size={42} />
             <span>{game.master.displayName}</span>
           </div>
-          <div className="home-card__players"><Seats taken={game.approvedCount} total={game.maxPlayers} /></div>
+          <div className="home-card__players">
+            <Seats taken={occupancy.occupied} total={occupancy.capacity} />
+            <span>{formatAvailableSeats(game)}</span>
+          </div>
           <Link href={`/games/${game.slug}`} aria-label={`Деталі гри: ${game.title}`} className="btn btn--primary home-card__link">
             Деталі гри
           </Link>

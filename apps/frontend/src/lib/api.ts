@@ -735,6 +735,17 @@ export interface GameListItem {
   status: string;
   maxPlayers: number | null;
   startsAt: string | null;
+  timeZone?: string | null;
+  allowedStatusTransitions?: Array<'DRAFT' | 'OPEN' | 'FULL' | 'IN_PROGRESS' | 'FINISHED' | 'CANCELLED'>;
+  isPaid?: boolean;
+  priceMinor?: number | null;
+  currency?: string | null;
+  priceUnit?: 'SESSION' | 'CAMPAIGN' | 'PLAYER_SESSION' | null;
+  beginnerFriendly?: boolean;
+  capacity?: number | null;
+  occupied?: number;
+  available?: number | null;
+  canApply?: boolean;
   createdAt: string;
   updatedAt: string;
   master: GameMaster;
@@ -756,9 +767,27 @@ export interface GameList extends PaginatedList {
 }
 
 export async function apiGetGames(
-  query: { status?: string; gameSystemId?: string; search?: string; page?: number; limit?: number } = {},
+  query: {
+    status?: string;
+    gameSystemId?: string;
+    search?: string;
+    occupancy?: string;
+    isPaid?: string | boolean;
+    beginnerFriendly?: string | boolean;
+    page?: number;
+    limit?: number;
+  } = {},
 ): Promise<GameList> {
-  const qs = buildQuery(query);
+  const qs = buildQuery({
+    status: query.status,
+    gameSystemId: query.gameSystemId,
+    search: query.search,
+    occupancy: query.occupancy,
+    isPaid: query.isPaid === undefined ? undefined : String(query.isPaid),
+    beginnerFriendly: query.beginnerFriendly === undefined ? undefined : String(query.beginnerFriendly),
+    page: query.page,
+    limit: query.limit,
+  });
   return apiFetch<GameList>(`/games${qs}`, { cache: 'no-store' });
 }
 
@@ -774,7 +803,14 @@ export async function apiApplyToGame(gameId: string, message?: string): Promise<
 }
 
 export type GameStatus = 'DRAFT' | 'OPEN' | 'FULL' | 'IN_PROGRESS' | 'FINISHED' | 'CANCELLED';
-export type ApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'REMOVED';
+export type ApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'REMOVED' | 'LEFT';
+
+export interface GameApplicationEvent {
+  id: string;
+  fromStatus: ApplicationStatus | null;
+  toStatus: ApplicationStatus;
+  createdAt: string;
+}
 
 export interface GameApplication {
   id: string;
@@ -782,6 +818,8 @@ export interface GameApplication {
   message: string | null;
   createdAt: string;
   updatedAt?: string;
+  removedAt?: string | null;
+  events?: GameApplicationEvent[];
   user?: GameMaster;
   game?: {
     status: GameStatus;
@@ -801,6 +839,7 @@ export interface MyGameApplication {
   message: string | null;
   createdAt: string;
   updatedAt: string;
+  events?: GameApplicationEvent[];
   game: {
     id: string;
     slug: string;
@@ -818,11 +857,17 @@ export interface CreateGamePayload {
   status?: GameStatus;
   maxPlayers?: number;
   startsAt?: string;
+  timeZone?: string;
   gameSystemId?: string;
   coverImageUrl?: string;
   coverPositionX?: number;
   coverPositionY?: number;
   coverScale?: number;
+  isPaid?: boolean;
+  priceMinor?: number | null;
+  currency?: string | null;
+  priceUnit?: 'SESSION' | 'CAMPAIGN' | 'PLAYER_SESSION' | null;
+  beginnerFriendly?: boolean;
 }
 
 export type UpdateGamePayload = Partial<CreateGamePayload>;
@@ -873,6 +918,32 @@ export async function apiRejectGameApplication(gameId: string, appId: string): P
 
 export async function apiRemoveGameApplication(gameId: string, appId: string): Promise<GameApplication> {
   return apiFetchAuth<GameApplication>(`/games/${gameId}/applications/${appId}/remove`, { method: 'PATCH' });
+}
+
+export async function apiLeaveGame(gameId: string): Promise<GameApplication> {
+  return apiFetchAuth<GameApplication>(`/games/${gameId}/leave`, { method: 'PATCH' });
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  href: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export async function apiGetNotifications(): Promise<{ items: AppNotification[]; unread: number }> {
+  return apiFetchAuth<{ items: AppNotification[]; unread: number }>('/notifications');
+}
+
+export async function apiMarkNotificationRead(id: string): Promise<{ items: AppNotification[]; unread: number }> {
+  return apiFetchAuth<{ items: AppNotification[]; unread: number }>(`/notifications/${id}/read`, { method: 'PATCH' });
+}
+
+export async function apiMarkAllNotificationsRead(): Promise<{ items: AppNotification[]; unread: number }> {
+  return apiFetchAuth<{ items: AppNotification[]; unread: number }>('/notifications/read-all', { method: 'PATCH' });
 }
 
 /** Alias for public game detail by slug */

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ContentStatus, ContentType, GameApplicationStatus, GameStatus } from '@prisma/client';
+import { ContentStatus, ContentType, GameApplicationStatus, GameStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { computeOccupancy } from '../games/game-occupancy';
+import { PUBLIC_GAME_ORDER_SQL } from '../games/game-sort';
 
 const CONTENT_SELECT = {
   id: true, slug: true, type: true, title: true, excerpt: true,
@@ -28,6 +30,12 @@ const GAME_HOME_SELECT = {
   status: true,
   maxPlayers: true,
   startsAt: true,
+  timeZone: true,
+  isPaid: true,
+  priceMinor: true,
+  currency: true,
+  priceUnit: true,
+  beginnerFriendly: true,
   createdAt: true,
   updatedAt: true,
   master: { select: { id: true, displayName: true, avatarUrl: true } },
@@ -90,12 +98,7 @@ export class HomeService {
           orderBy: { publishedAt: 'desc' },
           take: 4,
         }),
-        this.prisma.game.findMany({
-          where: { status: { in: [...PUBLIC_GAME_STATUSES] as GameStatus[] } },
-          select: GAME_HOME_SELECT,
-          orderBy: [{ startsAt: 'asc' }, { createdAt: 'desc' }],
-          take: 6,
-        }),
+        this.listHomeGames(),
         this.prisma.community.findMany({
           where: { isPublished: true },
           select: {
@@ -121,6 +124,7 @@ export class HomeService {
       ...g,
       approvedCount: applications.length,
       approvedPlayers: applications.map((a) => a.user.displayName),
+      ...computeOccupancy(g.status, g.maxPlayers, applications.length, g.startsAt),
     }));
 
     const [newsCount, articlesCount, systemsCount, helpCount, gamesCount, communitiesCount] = counts;
@@ -252,5 +256,21 @@ export class HomeService {
     );
 
     return { results, total: results.length, query };
+  }
+
+  private async listHomeGames() {
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT g.id FROM "Game" g
+      WHERE g.status IN ('OPEN', 'FULL', 'IN_PROGRESS', 'FINISHED')
+      ORDER BY ${PUBLIC_GAME_ORDER_SQL}
+      LIMIT 6
+    `);
+    if (rows.length === 0) return [];
+    const games = await this.prisma.game.findMany({
+      where: { id: { in: rows.map((row) => row.id) } },
+      select: GAME_HOME_SELECT,
+    });
+    const byId = new Map(games.map((game) => [game.id, game]));
+    return rows.map((row) => byId.get(row.id)).filter((game): game is (typeof games)[number] => Boolean(game));
   }
 }
