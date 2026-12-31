@@ -681,14 +681,11 @@ h3 .home-card__link {
 .home-card__title--small {
   font-size: 18px;
 }
-.home-card__head::after {
-  content: '';
-  display: block;
-  clear: both;
-}
+/* Окремий рядок: повна дата з позначкою «за Києвом» поруч із назвою стискала б її. */
 .home-card__date {
-  float: right;
-  margin: -14px -16px 8px 10px;
+  display: block;
+  width: fit-content;
+  margin: -14px -16px 8px auto;
   padding: 11px 16px;
   background: transparent;
   color: var(--accent-text);
@@ -780,12 +777,6 @@ h3 .home-card__link {
   /* В одній колонці заглушка без обкладинки лише подовжує сторінку. */
   .home-card__media:empty {
     display: none;
-  }
-  .home-card__date {
-    display: block;
-    float: none;
-    width: fit-content;
-    margin: -14px -16px 8px auto;
   }
 }
 @media (min-width: 1360px) {

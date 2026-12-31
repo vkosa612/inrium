@@ -9,7 +9,7 @@ interface Props {
 
 function MyGameEditPageInner({ id }: Props) {
   return (
-    <ProtectedRouteShell requirement="GAME_MASTER_OR_ADMIN">
+    <ProtectedRouteShell requirement="AUTH">
       <MyGameEditPageClient id={id} />
     </ProtectedRouteShell>
   );

@@ -11,6 +11,7 @@ const SAFE_PROD: Record<string, string> = {
   JWT_ACCESS_SECRET: 'a'.repeat(48),
   JWT_REFRESH_SECRET: 'b'.repeat(48),
   CSRF_SECRET: 'c'.repeat(48),
+  INTERNAL_API_SECRET: 'd'.repeat(48),
   SMTP_HOST: 'smtp.example.test',
   SMTP_FROM: 'INRIUM <noreply@example.test>',
 };
@@ -40,6 +41,7 @@ describe('Валідація env (production fail-fast)', () => {
     ['короткий JWT-секрет', { JWT_ACCESS_SECRET: 'short-secret-1234567' }],
     ['плейсхолдер JWT-секрету', { JWT_REFRESH_SECRET: 'change_me_refresh_secret_min_32_chars' }],
     ['плейсхолдер CSRF-секрету', { CSRF_SECRET: 'change_me_csrf_secret_min_32_chars' }],
+    ['плейсхолдер INTERNAL_API_SECRET', { INTERNAL_API_SECRET: 'dev-only-internal-secret-do-not-use-in-production' }],
     ['SMTP_HOST без SMTP_FROM', { SMTP_FROM: '' }],
   ])('production відхиляє: %s', (_label, override) => {
     const { error } = validate({ ...SAFE_PROD, ...override });

@@ -8,6 +8,13 @@ import {
   type ProtectedRoleRequirement,
 } from '@/hooks/useProtectedRouteGuard';
 
+const ROLE_HINT: Record<ProtectedRoleRequirement, string> = {
+  AUTH: 'авторизованих користувачів',
+  GAME_MASTER_OR_ADMIN: 'майстрів гри (GAME_MASTER) або адміністраторів (ADMIN)',
+  MODERATOR: 'модераторів',
+  AUTHOR: 'авторів блогу, яких схвалив адміністратор',
+};
+
 interface ProtectedRouteShellProps {
   requirement?: ProtectedRoleRequirement;
   children: React.ReactNode;
@@ -41,10 +48,7 @@ export default function ProtectedRouteShell({
   }
 
   if (status === 'forbidden') {
-    const roleHint =
-      requirement === 'GAME_MASTER_OR_ADMIN'
-        ? 'майстрів гри (GAME_MASTER) або адміністраторів (ADMIN)'
-        : 'авторизованих користувачів';
+    const roleHint = ROLE_HINT[requirement];
 
     return (
       <>

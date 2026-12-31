@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { IsSafeImageUrl } from '../../../common/validators/safe-image-url.validator';
 
 export class UpdateProfileDto {
@@ -22,4 +22,9 @@ export class UpdateProfileDto {
   @MaxLength(512)
   @IsSafeImageUrl()
   avatarUrl?: string;
+
+  @ApiPropertyOptional({ description: 'Листи про ігри та заявки' })
+  @IsOptional()
+  @IsBoolean()
+  gameEmailsEnabled?: boolean;
 }

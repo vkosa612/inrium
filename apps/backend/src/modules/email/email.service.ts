@@ -6,7 +6,7 @@ import type { Transporter } from 'nodemailer';
 const SEND_ATTEMPTS = 3;
 const RETRY_BASE_DELAY_MS = 500;
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -20,6 +20,19 @@ function maskEmail(email: string): string {
   if (!domain) return '***';
   return `${local.slice(0, 1)}***@${domain}`;
 }
+
+export interface MailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+/** `code` — лише код помилки, без тексту: відповідь SMTP може містити адресу. */
+export type DeliveryResult =
+  | { status: 'SENT' }
+  | { status: 'RETRY'; code: string; serverDown: boolean }
+  | { status: 'REJECTED'; code: string };
 
 @Injectable()
 export class EmailService implements OnModuleInit {
@@ -45,7 +58,7 @@ export class EmailService implements OnModuleInit {
     return this.config.get<string>('NODE_ENV') === 'production';
   }
 
-  private getSiteUrl(): string {
+  getSiteUrl(): string {
     const siteUrl = this.config.get<string>('SITE_URL');
     if (siteUrl?.trim()) return siteUrl.replace(/\/$/, '');
     const cors = this.config.get<string>('CORS_ORIGIN', 'http://localhost:3000');
@@ -100,25 +113,40 @@ export class EmailService implements OnModuleInit {
     this.logger.warn(`[dev-only] ${label} для ${email}: ${url}`);
   }
 
-  async sendMail(options: {
-    to: string;
-    subject: string;
-    text: string;
-    html: string;
-  }): Promise<boolean> {
+  private async send(message: MailMessage, messageId?: string): Promise<void> {
+    await this.getTransporter().sendMail({
+      from: this.config.get<string>('SMTP_FROM', 'noreply@inrium.local'),
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      messageId,
+    });
+    this.logger.log(`Лист надіслано: ${maskEmail(message.to)} — «${message.subject}»`);
+  }
+
+  /** Одна спроба для черги листів: повтори й паузи між ними веде сама черга. */
+  async deliver(message: MailMessage, id: string): Promise<DeliveryResult> {
+    try {
+      // Сталий Message-ID: якщо лист піде двічі, поштовик може впізнати копію.
+      await this.send(message, `<${id}@${new URL(this.getSiteUrl()).hostname}>`);
+      return { status: 'SENT' };
+    } catch (err) {
+      const { code: errorCode, responseCode } = err as { code?: string; responseCode?: number };
+      const code = [errorCode, responseCode].filter(Boolean).join(' ') || 'UNKNOWN';
+      this.logger.error(`Помилка SMTP (${maskEmail(message.to)}): ${code}`);
+      // Відмова у вході (535) — помилка наших налаштувань, а не адреси: лист ще можна доставити.
+      if (this.isPermanentFailure(err) && errorCode !== 'EAUTH') return { status: 'REJECTED', code };
+      return { status: 'RETRY', code, serverDown: !responseCode || errorCode === 'EAUTH' };
+    }
+  }
+
+  async sendMail(options: MailMessage): Promise<boolean> {
     if (!this.isConfigured()) return false;
 
-    const from = this.config.get<string>('SMTP_FROM', 'noreply@inrium.local');
     for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt += 1) {
       try {
-        await this.getTransporter().sendMail({
-          from,
-          to: options.to,
-          subject: options.subject,
-          text: options.text,
-          html: options.html,
-        });
-        this.logger.log(`Лист надіслано: ${maskEmail(options.to)} — «${options.subject}»`);
+        await this.send(options);
         return true;
       } catch (err) {
         const final = attempt === SEND_ATTEMPTS || this.isPermanentFailure(err);

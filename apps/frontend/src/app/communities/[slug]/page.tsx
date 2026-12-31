@@ -1,13 +1,20 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import MarkdownContent from '@/components/MarkdownContent';
+import CommunityFeed from '@/components/communities/CommunityFeed';
+import CommunityJoin from '@/components/communities/CommunityJoin';
 import { apiGetCommunityBySlug, resolveMediaUrl } from '@/lib/api';
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
+import { loadCommunityFeed } from '@/lib/community-feed';
+import { keepLineBreaks, markdownToText } from '@/lib/markdown-text';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -17,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
     const c = await apiGetCommunityBySlug(slug);
-    return { title: `${c.name} — Спільноти — INRIUM`, description: c.description.slice(0, 160) };
+    return { title: `${c.name} — Спільноти — INRIUM`, description: markdownToText(c.description).slice(0, 160) };
   } catch {
     return { title: 'Спільнота — INRIUM' };
   }
@@ -26,12 +33,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CommunityDetailPage({ params }: Props) {
   const { slug } = await params;
 
-  let community;
-  try {
-    community = await apiGetCommunityBySlug(slug);
-  } catch {
-    notFound();
-  }
+  const community = await orNotFound(apiGetCommunityBySlug(slug));
+
+  const [upcoming, past, articles] = await Promise.all([
+    loadCommunityFeed(slug, 'upcoming'),
+    loadCommunityFeed(slug, 'past'),
+    loadCommunityFeed(slug, 'articles'),
+  ]);
 
   const coverSrc = resolveMediaUrl(community.coverImageUrl);
 
@@ -71,8 +79,16 @@ export default async function CommunityDetailPage({ params }: Props) {
           </div>
         )}
 
-        <h1 style={{ fontSize: 32, fontWeight: 800, margin: '0 0 24px' }}>{community.name}</h1>
-        <p style={{ fontSize: 15, lineHeight: 1.75, color: 'var(--text-dim)', whiteSpace: 'pre-wrap' }}>{community.description}</p>
+        <h1 style={{ fontSize: 32, fontWeight: 800, margin: '0 0 8px', overflowWrap: 'anywhere' }}>{community.name}</h1>
+        <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: '0 0 24px' }}>Учасників: {community.memberCount}</p>
+        <div style={{ overflowWrap: 'anywhere' }}>
+          <MarkdownContent content={keepLineBreaks(community.description)} />
+        </div>
+        <CommunityJoin communityId={community.id} slug={community.slug} acceptsRequests={community.acceptsRequests} />
+
+        <CommunityFeed slug={slug} kind="upcoming" title="Найближчі ігри" initial={upcoming} empty="Запланованих ігор поки немає." />
+        <CommunityFeed slug={slug} kind="past" title="Минулі ігри" initial={past} />
+        <CommunityFeed slug={slug} kind="articles" title="Статті" initial={articles} empty="Статей поки немає." />
       </main>
       <Footer />
     </>

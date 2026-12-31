@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import FilterBar from '@/components/FilterBar';
@@ -7,8 +8,6 @@ import PaginationWrapper from '@/components/PaginationWrapper';
 import { fetchContent, resolveMediaUrl, type ContentItem } from '@/lib/api';
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
-
-export const dynamic = 'force-dynamic';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -21,11 +20,6 @@ export const metadata: Metadata = {
     type: 'website',
   },
 };
-
-function formatDate(d: string | null) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
-}
 
 function NewsCard({ item }: { item: ContentItem }) {
   return (
@@ -45,7 +39,7 @@ function NewsCard({ item }: { item: ContentItem }) {
             Новини
           </span>
           {item.isFeatured && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent-text)' }}>★ Обране</span>}
-          <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>{formatDate(item.publishedAt ?? item.createdAt)}</span>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>{formatKyivDate(item.publishedAt ?? item.createdAt)}</span>
         </div>
         <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', marginBottom: 8, lineHeight: 1.35 }}>{item.title}</h2>
         {item.excerpt && <p className="line-clamp-2" style={{ fontSize: 14, color: 'var(--text-dim)', lineHeight: 1.6 }}>{item.excerpt}</p>}
@@ -71,20 +65,7 @@ export default async function NewsPage({ searchParams }: Props) {
   const { category, tag, search } = sp;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: ContentItem[] = [];
-  let total = 0;
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await fetchContent({ type: 'NEWS', limit: ITEMS_PER_PAGE, page, category, tag, search });
-    items = result.items;
-    total = result.total;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch { /* non-critical */ }
+  const { items, total, totalPages, hasNextPage, hasPrevPage } = await fetchContent({ type: 'NEWS', limit: ITEMS_PER_PAGE, page, category, tag, search });
 
   const activeFilters: Record<string, string | undefined> = { category, tag, search };
 

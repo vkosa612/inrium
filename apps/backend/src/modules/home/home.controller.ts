@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/decorators/public.decorator';
 import { HomeService } from './home.service';
 import { SearchQueryDto } from './dto/search-query.dto';
@@ -17,6 +18,7 @@ export class HomeController {
   }
 
   @Get('search')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @ApiOperation({ summary: 'Global search across content, help and systems' })
   search(@Query() query: SearchQueryDto) {
     return this.homeService.search(query.q ?? '');

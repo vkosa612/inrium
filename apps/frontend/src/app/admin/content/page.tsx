@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AdminRouteShell from '@/components/admin/AdminRouteShell';
@@ -41,14 +42,6 @@ const STATUS_LABEL: Record<ContentStatus, string> = {
   PUBLISHED: 'Опубліковано',
   ARCHIVED: 'Архів',
 };
-
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('uk-UA', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
 
 function Badge({ label, color }: { label: string; color: string }) {
   return (
@@ -345,7 +338,7 @@ function AdminContentContent() {
                         {item.author?.displayName ?? '—'}
                       </td>
                       <td style={{ padding: '12px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                        {formatDate(item.updatedAt)}
+                        {formatKyivDate(item.updatedAt, 'short')}
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         <div style={{ display: 'flex', gap: 8 }}>

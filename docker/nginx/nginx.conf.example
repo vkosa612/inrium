@@ -13,6 +13,21 @@ upstream inrium_frontend {
 # Обмеження частоти на рівні проксі — додатковий шар поверх rate limit у застосунку.
 limit_req_zone $binary_remote_addr zone=inrium_auth:10m rate=10r/m;
 
+# Ліміти розраховані на ~10 людей за однією адресою (клуб, офіс) одночасно. Одне відкриття сторінки —
+# це сама сторінка, кілька запитів до /api, картинки та десятки фонових підвантажень посилань Next.js,
+# тому кожен вид запитів має власний лічильник. Порожній ключ у map = запит цією зоною не рахується.
+map $http_next_router_prefetch $inrium_page_key     { default "";                  "" $binary_remote_addr; }
+map $http_next_router_prefetch $inrium_prefetch_key { default $binary_remote_addr; "" ""; }
+# Пошук не кешується й іде просто в базу, тож ліміт суворіший.
+map $arg_search$arg_q          $inrium_search_key   { default $binary_remote_addr; "" ""; }
+
+limit_req_zone $inrium_page_key     zone=inrium_pages:10m    rate=20r/s;
+limit_req_zone $inrium_prefetch_key zone=inrium_prefetch:10m rate=50r/s;
+limit_req_zone $inrium_search_key   zone=inrium_search:10m   rate=2r/s;
+limit_req_zone $binary_remote_addr  zone=inrium_api:10m      rate=20r/s;
+limit_req_zone $binary_remote_addr  zone=inrium_media:10m    rate=50r/s;
+limit_req_status 429;
+
 server {
     listen 443 ssl;
     http2 on;
@@ -36,7 +51,34 @@ server {
         include /etc/nginx/inrium-proxy.conf;
     }
 
+    # Службовий вхід для backend (скидання кешу сторінок) назовні не публікується.
+    location ^~ /internal/ {
+        return 404;
+    }
+
+    # Скрипти й стилі збірки: незмінні файли, без ліміту.
+    location ^~ /_next/static/ {
+        proxy_pass http://inrium_frontend;
+        include /etc/nginx/inrium-proxy.conf;
+    }
+
+    location ^~ /uploads/ {
+        limit_req zone=inrium_media burst=300 nodelay;
+        proxy_pass http://inrium_frontend;
+        include /etc/nginx/inrium-proxy.conf;
+    }
+
+    location /api/ {
+        limit_req zone=inrium_api burst=100 nodelay;
+        limit_req zone=inrium_search burst=20 nodelay;
+        proxy_pass http://inrium_frontend;
+        include /etc/nginx/inrium-proxy.conf;
+    }
+
     location / {
+        limit_req zone=inrium_pages burst=100 nodelay;
+        limit_req zone=inrium_prefetch burst=600 nodelay;
+        limit_req zone=inrium_search burst=20 nodelay;
         proxy_pass http://inrium_frontend;
         include /etc/nginx/inrium-proxy.conf;
     }
@@ -56,4 +98,6 @@ server {
 # proxy_set_header X-Forwarded-For $remote_addr;
 # proxy_set_header X-Real-IP $remote_addr;
 # proxy_set_header X-Forwarded-Proto $scheme;
+# # Службовий ключ може надсилати лише сам сайт.
+# proxy_set_header X-Internal-Key "";
 # proxy_read_timeout 60s;

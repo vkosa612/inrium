@@ -75,6 +75,24 @@
 .icon-btn:hover {
   background: var(--bg-raised);
 }
+.bell {
+  position: relative;
+  flex-shrink: 0;
+}
+.bell__count {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent-solid);
+  color: var(--accent-on);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
 
 .avatar {
   display: inline-flex;
@@ -388,6 +406,11 @@
   }
   .site-header__account {
     align-items: center;
+    gap: 10px;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .site-nav {
     gap: 10px;
   }
 }

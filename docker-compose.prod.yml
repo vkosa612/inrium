@@ -25,6 +25,7 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
       CSRF_SECRET: ${CSRF_SECRET:?CSRF_SECRET is required}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?INTERNAL_API_SECRET is required}
       SITE_URL: ${SITE_URL:?SITE_URL is required (https://...)}
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN is required (https://...)}
       REQUIRE_EMAIL_VERIFICATION: 'true'
@@ -34,6 +35,7 @@ services:
     logging: *logging
     environment:
       NODE_ENV: production
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?INTERNAL_API_SECRET is required}
     ports: !override
       # Публічний трафік іде лише через reverse proxy на хості.
       - '${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000'

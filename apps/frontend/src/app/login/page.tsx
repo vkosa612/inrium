@@ -5,8 +5,9 @@ import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { CaptchaWidget, isCaptchaEnabled } from '@/components/CaptchaWidget';
-import { apiLogin, apiResendVerification, ApiRequestError, EMAIL_NOT_VERIFIED_CODE } from '@/lib/api';
+import { apiLogin, apiResendVerification, ApiRequestError, ACCOUNT_BLOCKED_CODE, EMAIL_NOT_VERIFIED_CODE } from '@/lib/api';
 import { safeNextPath } from '@/lib/auth-redirect';
+import { CONTACTS, telegramHref } from '@/lib/site-config';
 
 function LoginForm() {
   const { user, isLoading, login } = useAuth();
@@ -19,6 +20,7 @@ function LoginForm() {
   const [flash, setFlash] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [resendMessage, setResendMessage] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -41,6 +43,7 @@ function LoginForm() {
     setError('');
     setResendMessage('');
     setNeedsVerification(false);
+    setBlocked(false);
     if (captchaOn && !captchaToken) {
       setError('Підтвердіть, що ви не робот.');
       return;
@@ -54,6 +57,7 @@ function LoginForm() {
       if (err instanceof ApiRequestError && err.code === EMAIL_NOT_VERIFIED_CODE) {
         setNeedsVerification(true);
       }
+      setBlocked(err instanceof ApiRequestError && err.code === ACCOUNT_BLOCKED_CODE);
       setError(err instanceof Error ? err.message : 'Помилка входу');
       setCaptchaReset((n) => n + 1);
     } finally {
@@ -155,6 +159,18 @@ function LoginForm() {
           <CaptchaWidget onToken={setCaptchaToken} resetKey={captchaReset} />
 
           {error && <ErrorBox>{error}</ErrorBox>}
+
+          {blocked && (CONTACTS.email || CONTACTS.telegram) && (
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+              Вважаєте, що це помилка? Напишіть нам:{' '}
+              <a
+                href={CONTACTS.email ? `mailto:${CONTACTS.email}` : telegramHref(CONTACTS.telegram ?? '')}
+                style={{ color: 'var(--accent-text)' }}
+              >
+                {CONTACTS.email ?? CONTACTS.telegram}
+              </a>
+            </p>
+          )}
 
           {needsVerification && (
             <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
