@@ -230,119 +230,33 @@ function validateElement(input: unknown, index: number, ids: Set<string>): Banne
   return element;
 }
 
-function layoutPair(desktop: BannerBox, mobile: BannerBox): BannerElement['layouts'] {
-  return { desktop, laptop: desktop, tablet: desktop, mobile, small: mobile };
-}
-
-/** Переносить старий singleton-банер у документ конструктора без втрати текстів і зображень. */
-export function legacyBannerToDocument(banner: {
-  imageUrl: string | null;
-  coverPositionX: number;
-  coverPositionY: number;
-  coverScale: number;
-  mobileImageUrl: string | null;
-  mobileCoverPositionX: number;
-  mobileCoverPositionY: number;
-  mobileCoverScale: number;
-  badge: string | null;
-  title: string;
-  description: string | null;
-  primaryButtonText: string | null;
-  primaryButtonUrl: string | null;
-  secondaryButtonText: string | null;
-  secondaryButtonUrl: string | null;
-  desktopHeight?: number;
-  mobileHeight?: number;
-  overlayEnabled?: boolean;
-  overlayOpacity?: number;
-  badgeVisible?: boolean;
-  titleVisible?: boolean;
-  descriptionVisible?: boolean;
-  primaryButtonVisible?: boolean;
-  secondaryButtonVisible?: boolean;
-  textColor?: string;
-  textAlign?: string;
-  mobileTextAlign?: string;
-}): BannerDocument {
-  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-  const textColor = banner.textColor === 'DARK' ? '#111111' : banner.textColor === 'ACCENT' ? '#ffda55' : '#f9f9f9';
-  const desktopAlign = banner.textAlign === 'CENTER' ? 'center' : banner.textAlign === 'RIGHT' ? 'right' : 'left';
-  const elements: BannerElement[] = [];
-  let z = 1;
-  if (banner.badge) {
-    elements.push({
-      id: 'legacy-badge', type: 'text', name: 'Бейдж', hidden: banner.badgeVisible === false, locked: false, zIndex: z++,
-      text: banner.badge.slice(0, 500), fontFamily: 'Inter', fontSize: 20, fontWeight: 700, color: textColor, align: desktopAlign, lineHeight: 1.3,
-      layouts: layoutPair({ x: 8, y: 28, w: 40, h: 10 }, { x: 8, y: 28, w: 84, h: 10 }),
-    });
-  }
-  elements.push({
-    id: 'legacy-title', type: 'text', name: 'Заголовок', hidden: banner.titleVisible === false, locked: false, zIndex: z++,
-    text: (banner.title || 'Банер').slice(0, 500), fontFamily: 'Inter', fontSize: 42, fontWeight: 800, color: textColor, align: desktopAlign, lineHeight: 1.2,
-    layouts: layoutPair({ x: 8, y: 38, w: 42, h: 22 }, { x: 8, y: 36, w: 84, h: 20 }),
-  });
-  if (banner.description) {
-    elements.push({
-      id: 'legacy-description', type: 'text', name: 'Опис', hidden: banner.descriptionVisible === false, locked: false, zIndex: z++,
-      text: banner.description.slice(0, 500), fontFamily: 'Inter', fontSize: 18, fontWeight: 500, color: textColor, align: desktopAlign, lineHeight: 1.45,
-      layouts: layoutPair({ x: 8, y: 62, w: 40, h: 14 }, { x: 8, y: 58, w: 84, h: 16 }),
-    });
-  }
-  if (banner.primaryButtonText && banner.primaryButtonUrl && isSafeLinkUrl(banner.primaryButtonUrl)) {
-    elements.push({
-      id: 'legacy-primary', type: 'button', name: 'Кнопка 1', hidden: banner.primaryButtonVisible === false, locked: false, zIndex: z++,
-      text: banner.primaryButtonText.slice(0, 40), href: banner.primaryButtonUrl, newTab: true, buttonStyle: 'primary',
-      fontFamily: 'Inter', fontSize: 16, fontWeight: 700, color: '#0a0a0a', align: 'center', lineHeight: 1.2,
-      background: '#ffda55', radius: 10,
-      layouts: layoutPair({ x: 8, y: 78, w: 18, h: 10 }, { x: 8, y: 78, w: 84, h: 10 }),
-    });
-  }
-  if (banner.secondaryButtonText && banner.secondaryButtonUrl && isSafeLinkUrl(banner.secondaryButtonUrl)) {
-    elements.push({
-      id: 'legacy-secondary', type: 'button', name: 'Кнопка 2', hidden: banner.secondaryButtonVisible === false, locked: false, zIndex: z++,
-      text: banner.secondaryButtonText.slice(0, 40), href: banner.secondaryButtonUrl, newTab: true, buttonStyle: 'outline',
-      fontFamily: 'Inter', fontSize: 16, fontWeight: 700, color: '#f9f9f9', align: 'center', lineHeight: 1.2,
-      background: '#0a0a0a', radius: 10,
-      layouts: layoutPair({ x: 28, y: 78, w: 18, h: 10 }, { x: 8, y: 89, w: 84, h: 9 }),
-    });
-  }
-
-  const canvas = structuredClone(BANNER_CANVAS);
-  if (banner.desktopHeight) canvas.desktop.height = clamp(banner.desktopHeight, 240, 1200);
-  if (banner.mobileHeight) {
-    canvas.mobile.height = clamp(banner.mobileHeight, 240, 1200);
-    canvas.small.height = clamp(banner.mobileHeight, 240, 1200);
-  }
-
-  const overlay = banner.overlayEnabled === false ? 0 : clamp(banner.overlayOpacity ?? (banner.imageUrl ? 55 : 0), 0, 90);
-
+export function emptyBannerDocument(title = 'Новий банер'): BannerDocument {
+  const desktop: BannerBox = { x: 8, y: 38, w: 42, h: 22 };
+  const mobile: BannerBox = { x: 8, y: 36, w: 84, h: 20 };
   return validateBannerDocument({
     documentVersion: 1,
-    canvas,
+    canvas: structuredClone(BANNER_CANVAS),
     background: {
       color: '#0a0a0a',
-      imageUrl: banner.imageUrl && isSafeImageUrl(banner.imageUrl) ? banner.imageUrl : null,
-      mobileImageUrl: banner.mobileImageUrl && isSafeImageUrl(banner.mobileImageUrl) ? banner.mobileImageUrl : null,
+      imageUrl: null,
+      mobileImageUrl: null,
       gradientFrom: null,
       gradientTo: null,
       overlayColor: '#0a0a0a',
-      overlayOpacity: overlay,
-      focusX: clamp(banner.coverPositionX, 0, 1),
-      focusY: clamp(banner.coverPositionY, 0, 1),
-      focusScale: clamp(banner.coverScale, 1, 3),
-      mobileFocusX: clamp(banner.mobileCoverPositionX, 0, 1),
-      mobileFocusY: clamp(banner.mobileCoverPositionY, 0, 1),
-      mobileFocusScale: clamp(banner.mobileCoverScale, 1, 3),
+      overlayOpacity: 0,
+      focusX: 0.5,
+      focusY: 0.5,
+      focusScale: 1,
+      mobileFocusX: 0.5,
+      mobileFocusY: 0.5,
+      mobileFocusScale: 1,
     },
-    elements,
-  });
-}
-
-export function emptyBannerDocument(title = 'Новий банер'): BannerDocument {
-  return legacyBannerToDocument({
-    imageUrl: null, coverPositionX: 0.5, coverPositionY: 0.5, coverScale: 1,
-    mobileImageUrl: null, mobileCoverPositionX: 0.5, mobileCoverPositionY: 0.5, mobileCoverScale: 1,
-    badge: null, title, description: null,
-    primaryButtonText: null, primaryButtonUrl: null, secondaryButtonText: null, secondaryButtonUrl: null,
+    elements: [
+      {
+        id: 'title', type: 'text', name: 'Заголовок', hidden: false, locked: false, zIndex: 1,
+        text: title, fontFamily: 'Inter', fontSize: 42, fontWeight: 800, color: '#f9f9f9', align: 'left', lineHeight: 1.2,
+        layouts: { desktop, laptop: desktop, tablet: desktop, mobile, small: mobile },
+      },
+    ],
   });
 }

@@ -10,7 +10,7 @@ import {
   type BannerDocument,
   type BannerElement,
 } from '@/lib/banner-document';
-import { isSafeLinkUrl } from '@/lib/home-banner';
+import { isSafeLinkUrl } from '@/lib/safe-link-url';
 
 function px(value: number, canvasWidth: number, scaled: boolean) {
   return scaled ? `${(value / canvasWidth) * 100}cqw` : value;

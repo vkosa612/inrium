@@ -22,7 +22,6 @@ async function upsertContent(data: {
   excerpt: string;
   content: string;
   isFeatured?: boolean;
-  showOnHomePage?: boolean;
   publishedAt?: Date;
   authorId: string;
   categoryId?: string;
@@ -105,10 +104,9 @@ async function main() {
 
   // ── Categories ────────────────────────────────────────────────────────────────
   const catDefs = [
-    { name: 'Новини', slug: 'news', type: ContentType.NEWS },
-    { name: 'Статті', slug: 'articles', type: ContentType.ARTICLE },
-    { name: 'Ігрові системи', slug: 'game-systems', type: ContentType.GAME_SYSTEM },
-    { name: 'Допомога', slug: 'help', type: ContentType.HELP_PAGE },
+    { name: 'Новини', slug: 'news' },
+    { name: 'Статті', slug: 'articles' },
+    { name: 'Допомога', slug: 'help' },
   ];
 
   const cats: Record<string, string> = {};
@@ -162,7 +160,6 @@ async function main() {
     content:
       '## Ласкаво просимо до INRIUM!\n\nINRIUM — це нова платформа для спільноти любителів настільних рольових ігор. Тут ви знайдете статті, ігрові системи та все необхідне для незабутніх пригод.\n\n### Що вас чекає\n\n- Огляди ігрових систем\n- Статті для новачків і досвідчених майстрів\n- Довідка для першої сесії\n- Можливість знайти групу для гри',
     isFeatured: true,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: admin.id,
     categoryId: cats['news'],
@@ -178,7 +175,6 @@ async function main() {
     content:
       "## D&D 2024: новий погляд на PHB\n\nWizards of the Coast оновили основну книгу гравця. Ключові зміни торкнулися механіки походження, магічних предметів та балансу класів.\n\n### Основні зміни\n\n- Нова система походження персонажа\n- Оновлені правила магії\n- Перероблені класи та підкласи",
     isFeatured: false,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['news'],
@@ -195,7 +191,6 @@ async function main() {
     content:
       '## З чого почати?\n\nDungeons & Dragons — найвідоміша настільна рольова гра у світі.\n\n### Крок 1: Ознайомтесь з базовими правилами\n\nBasic Rules доступні безкоштовно. Вони містять усе необхідне.\n\n### Крок 2: Знайдіть групу\n\nD&D — гра для компанії. Шукайте гравців серед друзів або в онлайн-спільнотах.\n\n### Крок 3: Почніть з готової пригоди\n\nThe Lost Mine of Phandelver — ідеальна стартова пригода для новачків.',
     isFeatured: true,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['articles'],
@@ -211,76 +206,10 @@ async function main() {
     content:
       '## Темне фентезі в TTRPG\n\n### 1. Warhammer Fantasy Roleplay\n\nКласика темного фентезі. Жорстокий світ, смертоносна бойова система.\n\n### 2. Vampire: the Masquerade\n\nГра про вампірів та інтриги. Темне міське фентезі.\n\n### 3. Call of Cthulhu\n\nЖах у стилі Лавкрафта. Персонажі слабкі, безум чекає за кожним кутом.\n\n### 4. Symbaroum\n\nСкандинавська система з акцентом на таємниці.\n\n### 5. Forbidden Lands\n\nПостапокаліптичне темне фентезі у стилі OSR.',
     isFeatured: true,
-    showOnHomePage: false,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['articles'],
     tagIds: [tags['dark-fantasy'], tags['gm'], tags['vtm']],
-  });
-
-  // GAME SYSTEMS ×4
-  await upsertContent({
-    type: ContentType.GAME_SYSTEM,
-    status: ContentStatus.PUBLISHED,
-    title: 'Dungeons & Dragons 5e',
-    slug: 'dnd-5e',
-    excerpt: 'Найпопулярніша настільна рольова гра у світі. Ідеальна для новачків та досвідчених гравців.',
-    content:
-      '## Dungeons & Dragons 5-та редакція\n\nD&D 5e — найдоступніша версія легендарної гри.\n\n### Система\n\nD20-механіка. Кидаєте 20-гранний кубик, додаєте бонуси і порівнюєте з цільовим числом.\n\n### Для кого\n\n- Складність: початковий/середній рівень\n- Жанр: класичне фентезі\n- Рекомендовано: 3–6 гравців',
-    isFeatured: true,
-    showOnHomePage: true,
-    publishedAt: now,
-    authorId: editor.id,
-    categoryId: cats['game-systems'],
-    tagIds: [tags['dnd'], tags['beginners'], tags['campaign']],
-  });
-
-  await upsertContent({
-    type: ContentType.GAME_SYSTEM,
-    status: ContentStatus.PUBLISHED,
-    title: 'Pathfinder 2e',
-    slug: 'pathfinder-2e',
-    excerpt: 'Глибока тактична система з широкими можливостями кастомізації персонажа.',
-    content:
-      "## Pathfinder 2-га редакція\n\nТактична рольова система від Paizo з детальним опрацюванням персонажа.\n\n### Особливості\n\n- **Три дії** за хід замість стандартних двох\n- Система Ancestry/Heritage\n- Великий вибір класів і підкласів\n- Безкоштовна база правил — Archives of Nethys",
-    isFeatured: true,
-    showOnHomePage: true,
-    publishedAt: now,
-    authorId: editor.id,
-    categoryId: cats['game-systems'],
-    tagIds: [tags['pathfinder'], tags['beginners'], tags['campaign']],
-  });
-
-  await upsertContent({
-    type: ContentType.GAME_SYSTEM,
-    status: ContentStatus.PUBLISHED,
-    title: 'Call of Cthulhu 7e',
-    slug: 'call-of-cthulhu-7e',
-    excerpt: 'Гра жахів у всесвіті Лавкрафта. Дослідники проти незбагненних космічних жахів.',
-    content:
-      "## Call of Cthulhu\n\nClassic horror RPG від Chaosium. Гравці беруть роль дослідників 1920-х, які стикаються з незбагненними силами.\n\n### BRP-система\n\nВідсоткова система навичок. Персонажі смертні, безум — реальна загроза.",
-    isFeatured: false,
-    showOnHomePage: true,
-    publishedAt: now,
-    authorId: editor.id,
-    categoryId: cats['game-systems'],
-    tagIds: [tags['coc'], tags['dark-fantasy'], tags['one-shot']],
-  });
-
-  await upsertContent({
-    type: ContentType.GAME_SYSTEM,
-    status: ContentStatus.PUBLISHED,
-    title: 'Vampire: the Masquerade 5e',
-    slug: 'vampire-the-masquerade-5e',
-    excerpt: 'Темна гра про вампірів, інтриги та пошук власної людяності.',
-    content:
-      '## Vampire: the Masquerade\n\nNarrative RPG про вампірів. Кожен персонаж бореться зі своєю звірячою природою у сучасному World of Darkness.\n\n### Клани та інтриги\n\nПолітика Камарилли, таємниці анарів, вічна боротьба за виживання.',
-    isFeatured: false,
-    showOnHomePage: true,
-    publishedAt: now,
-    authorId: editor.id,
-    categoryId: cats['game-systems'],
-    tagIds: [tags['vtm'], tags['dark-fantasy'], tags['campaign']],
   });
 
   await upsertContent({
@@ -292,7 +221,6 @@ async function main() {
     content:
       "## Матеріали майстра-початківця\n\n### Що всередині\n\n- Схема першої сесії (хук → зав'язка → кульмінація)\n- 10 готових NPC з іменами та мотивацією\n- 5 бойових зустрічей різної складності\n- Генератор таверн\n- Підказки з нарації та управління темпом",
     isFeatured: true,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['articles'],
@@ -308,7 +236,6 @@ async function main() {
     content:
       '## One-shot пригода\n\nПовний пакет матеріалів для самодостатньої пригоди на один вечір.\n\n### Включено\n\n- 3 сценарії різних жанрів\n- Преґенеровані персонажі\n- Карти та схеми локацій\n- Швидкі правила для нових гравців',
     isFeatured: false,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['articles'],
@@ -325,7 +252,6 @@ async function main() {
     content:
       '## Перед першою сесією\n\n### Базові поняття\n\n**Майстер (GM/DM)** — гравець, який веде гру і описує світ.\n\n**Гравці** — керують персонажами і приймають рішення.\n\n**Кубики** — визначають випадкові результати дій.\n\n### Що взяти на сесію\n\n- Набір кубиків (d4, d6, d8, d10, d12, d20)\n- Аркуш персонажа\n- Олівець та гумка',
     isFeatured: false,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['help'],
@@ -341,7 +267,6 @@ async function main() {
     content:
       '## Де шукати гравців?\n\n### Онлайн\n\n- Discord-сервери україномовних TTRPG спільнот\n- Roll20, Foundry VTT — онлайн платформи\n- Facebook-групи\n\n### Офлайн\n\n- Настільні ігротеки\n- Ігрові магазини\n- Університетські клуби',
     isFeatured: false,
-    showOnHomePage: false,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['help'],
@@ -357,7 +282,6 @@ async function main() {
     content:
       '## INRIUM — ваш TTRPG-портал\n\n### Що таке INRIUM?\n\nINRIUM — україномовний портал для гравців і майстрів настільних рольових ігор. Тут ви знайдете:\n\n- **Ігрові системи** — огляди D&D, Pathfinder, Call of Cthulhu та інших\n- **Новини та статті** — матеріали про TTRPG\n- **Довідку** — відповіді на часті питання\n\n### Як шукати матеріали?\n\nВикористовуй кнопку 🔍 у шапці або перейди на `/search`. Введи мінімум 2 символи — пошук охоплює весь контент сайту.\n\n### Фільтри\n\nНа сторінках систем, новин та статей є фільтри. Вибери жанр, складність або категорію, щоб звузити результати.\n\n### Реєстрація\n\nДля повного доступу зареєструйся або увійди через кнопку у правому куті шапки.',
     isFeatured: true,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['help'],
@@ -373,7 +297,6 @@ async function main() {
     content:
       '## Як обрати ігрову систему?\n\n### Для початківців\n\n**Dungeons & Dragons 5e** — найпопулярніша система з великою спільнотою і безліччю матеріалів. Ідеально для першого знайомства з TTRPG.\n\n**Pathfinder 2e** — детальна система з широким вибором механік. Підходить, якщо хочеш більше тактичних варіантів.\n\n### Для аматорів атмосфери\n\n**Call of Cthulhu** — жахи та детективні пригоди у стилі Говарда Лавкрафта. Акцент на розслідуваннях.\n\n**Mork Borg** — похмурий постапокаліпсис з мінімальними правилами і максимальним настроєм.\n\n### Поради при виборі\n\n1. Дізнайся жанр, який подобається твоїй групі\n2. Оціни складність — скільки часу готові витрачати на вивчення правил\n3. Перевір наявність матеріалів українською або зручного доступу до PDFів\n4. Спробуй one-shot перш ніж починати кампанію',
     isFeatured: false,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['help'],
@@ -389,7 +312,6 @@ async function main() {
     content:
       '## Ролі користувачів INRIUM\n\nПісля реєстрації кожен користувач отримує роль. Від ролі залежить доступ до функцій сайту.\n\n### 🎲 Player (Гравець)\n\nБазова роль для всіх нових користувачів. Дозволяє:\n- Переглядати всі публічні матеріали\n- Використовувати пошук та фільтри\n- Керувати власним профілем\n\n### 🧙 Game Master (Майстер)\n\nДосвідчений гравець або провідний кампаній:\n- Всі можливості Player\n- Позначення як Game Master у профілі\n\n### ✏️ Editor (Редактор)\n\nПомічник адміністрації:\n- Всі можливості Game Master\n- Доступ до Адмінки\n- Може створювати та редагувати матеріали\n- Публікує контент після перевірки\n\n### 👑 Admin (Адміністратор)\n\nПовний доступ до платформи:\n- Всі можливості Editor\n- Може управляти ігровими системами\n- Управляє користувачами та ролями\n- Налаштовує головну сторінку',
     isFeatured: false,
-    showOnHomePage: false,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['help'],
@@ -405,22 +327,20 @@ async function main() {
     content:
       '## One-Shot: пригода за один вечір\n\n### Що таке one-shot?\n\nOne-shot — самодостатня пригода, яка починається і завершується протягом одного-двох ігрових сеансів (3–5 годин). Ідеально для знайомства з новою системою або групою.\n\n### Структура one-shot\n\n**1. Зачіпка (hook)** — швидке введення в проблему (5–10 хв)\n\n**2. Конфлікт** — основна частина з вибором і перешкодами\n\n**3. Кульмінація** — фінальна сцена або бій\n\n**4. Розв\'язка** — короткий епілог\n\n### Поради GM\n\n- Підготуй 3 сцени замість великої карти\n- Використовуй преґенерованих персонажів\n- Тримай темп — уникай зайвих правил у перший раз\n- Скористайся статтями та довідкою INRIUM для one-shot',
     isFeatured: false,
-    showOnHomePage: true,
     publishedAt: now,
     authorId: editor.id,
     categoryId: cats['help'],
     tagIds: [tags['gm'], tags['one-shot']],
   });
 
-  console.log(`✅ Content    : 2 news, 4 articles, 4 game systems, 6 help pages`);
+  console.log(`✅ Content    : 2 news, 4 articles, 6 help pages`);
 
 
   // ── Home page blocks ──────────────────────────────────────────────────────────
   const blockDefs = [
-    { type: HomePageBlockType.HERO, title: 'Головний банер', position: 0 },
     { type: HomePageBlockType.FEATURED_GRID, title: 'Вибране', position: 1 },
     { type: HomePageBlockType.LATEST_NEWS, title: 'Останні новини', position: 2 },
-    // Перша секція під банером (за макетом); HERO замінено керованим банером і не виводиться.
+    // Перша секція під банером (за макетом).
     { type: HomePageBlockType.GAMES, title: 'Ігрові сесії', position: 0 },
     { type: HomePageBlockType.GAME_SYSTEMS, title: 'Ігрові системи', position: 4 },
     { type: HomePageBlockType.HELP, title: 'Допомога', position: 6 },

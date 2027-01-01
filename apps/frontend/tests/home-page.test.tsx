@@ -59,7 +59,7 @@ describe('шапка за ролями', () => {
 describe('картка гри', () => {
   it('показує реальні дані за київським часом', () => {
     const html = renderToStaticMarkup(<GameCard game={game} />);
-    expect(html).toContain('23.10.2026, 19:59');
+    expect(html).toContain('23 жовтня 2026 р. о 19:59 за Києвом');
     expect(html).toContain('1 / 4 гравців');
     expect(html.match(/<i/g)?.length).toBe(4);
     expect(html.match(/is-taken/g)).toHaveLength(1);
@@ -70,6 +70,7 @@ describe('картка гри', () => {
     const html = renderToStaticMarkup(<GameCard game={{ ...game, gameSystem: null, startsAt: null, maxPlayers: null }} />);
     expect(html).not.toContain('home-card__band');
     expect(html).not.toContain('<time');
+    expect(html).toContain('Дата уточнюється');
     expect(html).toContain('Гравців: 1');
     expect(html).not.toContain('<img');
   });
@@ -98,18 +99,17 @@ describe('секції головної', () => {
     expect(await page()).not.toContain('home-section__title');
   });
 
-  it('API недоступний → стандартні секції та заглушка банера', async () => {
-    for (const fn of [api.home, api.blocks, api.banner]) fn.mockRejectedValue(new Error('down'));
+  it('API недоступний → помилка, а не порожня головна в кеші', async () => {
+    api.home.mockRejectedValue(new Error('down'));
+    await expect(page()).rejects.toThrow('down');
+  });
+
+  it('недоступні лише налаштування → стандартні секції та заглушка банера', async () => {
+    api.home.mockResolvedValue(emptyHome);
+    for (const fn of [api.blocks, api.banner]) fn.mockRejectedValue(new Error('down'));
     const html = await page();
     expect(html).toContain('Оголошень про ігри поки немає');
     expect(html).toContain('home-banner-fallback');
     expect(html).toContain('home-hero-editorial');
-  });
-
-  it('HERO і KITS із БД ігноруються', async () => {
-    api.blocks.mockResolvedValue([block('HERO', 0), block('KITS', 1)]);
-    const html = await page();
-    expect(html).not.toContain('Блок HERO');
-    expect(html).not.toContain('Блок KITS');
   });
 });

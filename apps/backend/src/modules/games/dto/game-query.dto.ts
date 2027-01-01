@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { GameStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class GameQueryDto {
   @ApiPropertyOptional({ default: 1 })
@@ -28,6 +28,16 @@ export class GameQueryDto {
   @IsOptional()
   @IsString()
   gameSystemId?: string;
+
+  @ApiPropertyOptional({ description: 'Slug спільноти' })
+  @IsOptional()
+  @IsString()
+  community?: string;
+
+  @ApiPropertyOptional({ enum: ['upcoming', 'past'], description: 'Лише майбутні або лише минулі ігри' })
+  @IsOptional()
+  @IsIn(['upcoming', 'past'])
+  when?: 'upcoming' | 'past';
 
   @ApiPropertyOptional()
   @IsOptional()

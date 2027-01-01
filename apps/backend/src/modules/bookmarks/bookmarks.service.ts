@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -116,8 +115,6 @@ export class BookmarksService {
         if (!system) throw new NotFoundException('System not found or not published');
         return;
       }
-      case BookmarkTargetType.KIT:
-        throw new BadRequestException('Розділ наборів вилучено');
       default:
         throw new NotFoundException('Invalid target type');
     }
@@ -199,9 +196,6 @@ export class BookmarksService {
           unavailable: false,
         };
       }
-      case BookmarkTargetType.KIT:
-        // Каталог наборів вилучено; старі закладки лишаються в БД, але без посилання.
-        return { ...base, title: 'Набір (розділ вилучено)' };
       default:
         return base;
     }

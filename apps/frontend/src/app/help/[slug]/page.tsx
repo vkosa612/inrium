@@ -1,14 +1,17 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import MarkdownContent from '@/components/MarkdownContent';
 import BookmarkButton from '@/components/BookmarkButton';
 import { apiGetHelpBySlug, apiGetHelp } from '@/lib/api';
 import { SITE_URL } from '@/lib/site-config';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 const BASE_URL = SITE_URL;
 
@@ -34,11 +37,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
-function formatDate(d: string | null) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString('uk-UA', { year: 'numeric', month: 'long', day: 'numeric' });
-}
-
 interface Props {
   params: Promise<{ slug: string }>;
 }
@@ -46,12 +44,7 @@ interface Props {
 export default async function HelpSlugPage({ params }: Props) {
   const { slug } = await params;
 
-  let item;
-  try {
-    item = await apiGetHelpBySlug(slug);
-  } catch {
-    notFound();
-  }
+  const item = await orNotFound(apiGetHelpBySlug(slug));
 
   // Related help by category (same category, exclude current)
   let related: Awaited<ReturnType<typeof apiGetHelp>>['items'] = [];
@@ -60,7 +53,7 @@ export default async function HelpSlugPage({ params }: Props) {
     related = r.items.filter((i) => i.id !== item.id).slice(0, 3);
   } catch { /* non-critical */ }
 
-  const publishedDate = formatDate(item.publishedAt ?? item.createdAt);
+  const publishedDate = formatKyivDate(item.publishedAt ?? item.createdAt);
 
   return (
     <>

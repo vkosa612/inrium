@@ -122,6 +122,11 @@ Invoke-WebRequest https://your-domain.ua/robots.txt -UseBasicParsing
 
 - [ ] Попередній Docker image tag збережено
 - [ ] DB backup перед migrate deploy
+- [ ] Перед міграцією `20270101120000_model_cleanup` (незворотна: видаляє таблиці `Kit` і `HomeBanner`):
+  - `SELECT count(*) FROM "Kit"; SELECT count(*) FROM "HomeBanner";` — у рядках немає нічого потрібного
+  - якщо рядок `HomeBanner` є, а `HomeBannerSlide` порожня, спочатку відкрити головну на попередній версії: вона перенесе банер у слайд
+  - матеріали типів `GAME_SYSTEM` і `KIT` стануть статтями в архіві й зникнуть із сайту
+  - відкат коду після міграції можливий лише разом із відновленням копії БД
 - [ ] Документовано: `docker compose down` + restore backup + попередній image
 
 ---

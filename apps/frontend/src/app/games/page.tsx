@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { formatKyivDateTime } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import PaginationWrapper from '@/components/PaginationWrapper';
@@ -7,8 +8,6 @@ import { apiGetGames, resolveMediaUrl, type GameListItem } from '@/lib/api';
 import { formatApprovedPlayerNames, recruitmentStatusLabel } from '@/lib/game-labels';
 import CoverImage from '@/components/CoverImage';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
-
-export const dynamic = 'force-dynamic';
 
 const ITEMS_PER_PAGE = 12;
 
@@ -23,17 +22,6 @@ const STATUS_LABEL: Record<string, string> = {
   IN_PROGRESS: 'Триває',
   FINISHED: 'Завершена',
 };
-
-function formatDate(d: string | null) {
-  if (!d) return 'Дата уточнюється';
-  return new Date(d).toLocaleString('uk-UA', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function GameCard({ game }: { game: GameListItem }) {
   const playersLine = formatApprovedPlayerNames(game.approvedPlayers ?? []);
@@ -99,7 +87,7 @@ function GameCard({ game }: { game: GameListItem }) {
           {game.description}
         </p>
         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          <div>📅 {formatDate(game.startsAt)}</div>
+          <div>📅 {formatKyivDateTime(game.startsAt)}</div>
           <div style={{ marginTop: 4 }}>
             🧙 {game.master.displayName}
             {game.maxPlayers != null && ` · Гравці: ${game.approvedCount} / ${game.maxPlayers}`}
@@ -125,20 +113,7 @@ export default async function GamesPage({ searchParams }: Props) {
   const search = sp.search;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: GameListItem[] = [];
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await apiGetGames({ search, page, limit: ITEMS_PER_PAGE });
-    items = result.items;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch {
-    /* non-critical */
-  }
+  const { items, totalPages, hasNextPage, hasPrevPage } = await apiGetGames({ search, page, limit: ITEMS_PER_PAGE });
 
   return (
     <>

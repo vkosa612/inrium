@@ -15,7 +15,6 @@ export const USER_STATUS_LABEL: Record<string, string> = {
 
 /** Типи блоків головної сторінки */
 export const HOME_BLOCK_TYPE_LABEL: Record<string, string> = {
-  HERO: 'Головний банер',
   FEATURED_GRID: 'Рекомендоване',
   LATEST_NEWS: 'Останні новини',
   GAMES: 'Ігрові сесії',

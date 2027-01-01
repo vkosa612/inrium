@@ -25,8 +25,6 @@ enum UserStatus {
 enum ContentType {
   NEWS
   ARTICLE
-  GAME_SYSTEM
-  KIT
   HELP_PAGE
 }
 
@@ -37,16 +35,13 @@ enum ContentStatus {
 }
 
 enum HomePageBlockType {
-  HERO
   FEATURED_GRID
   LATEST_NEWS
   POPULAR_ARTICLES
   GAMES
   GAME_SYSTEMS
-  KITS
   HELP
   COMMUNITIES
-  CUSTOM
 }
 
 enum GameStatus {
@@ -64,13 +59,96 @@ enum GameApplicationStatus {
   REJECTED
   CANCELLED
   REMOVED
+  /// Гра закінчилася або скасована раніше, ніж майстер ухвалив рішення.
+  CLOSED
+}
+
+/// Події гри та заявок. Перенесення й скасування гри не мають applicationId.
+enum GameEventType {
+  APPLICATION_SUBMITTED
+  APPLICATION_APPROVED
+  APPLICATION_REJECTED
+  APPLICATION_WITHDRAWN
+  PLAYER_REMOVED
+  APPLICATION_CLOSED
+  GAME_RESCHEDULED
+  GAME_CANCELLED
+  /// Рішення модератора про гру.
+  GAME_APPROVED
+  GAME_RETURNED
+  GAME_REMOVED
+}
+
+enum GameReviewStatus {
+  PENDING
+  APPROVED
+  RETURNED
+}
+
+enum GameEventActorRole {
+  PLAYER
+  MASTER
+  ADMIN
+  SYSTEM
+}
+
+/// Дії адміністраторів і модераторів, які потрапляють у журнал.
+enum AdminActionType {
+  ROLE_CHANGED
+  MODERATOR_GRANTED
+  MODERATOR_REVOKED
+  AUTHOR_GRANTED
+  AUTHOR_REVOKED
+  USER_BLOCKED
+  USER_UNBLOCKED
+  GAME_APPROVED
+  GAME_RETURNED
+  GAME_REMOVED
+  REPORT_ACCEPTED
+  REPORT_REJECTED
+  GAME_EDITED
+  GAME_CANCELLED
+  GAME_DELETED
+  APPLICATION_APPROVED
+  APPLICATION_REJECTED
+  APPLICATION_CANCELLED
+  PLAYER_REMOVED
+  COMMUNITY_ADMIN_GRANTED
+  COMMUNITY_ADMIN_REVOKED
+  COMMUNITY_APPROVED
+  COMMUNITY_RETURNED
+  COMMUNITY_DELETED
+}
+
+enum ReportTarget {
+  GAME
+  USER
+}
+
+enum ReportReason {
+  SPAM
+  ABUSE
+  FRAUD
+  UNSAFE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+enum AdminActionTarget {
+  USER
+  GAME
+  COMMUNITY
 }
 
 enum BookmarkTargetType {
   CONTENT
   HELP
   SYSTEM
-  KIT
 }
 
 // ─── Models ───────────────────────────────────────────────────────────────────
@@ -82,11 +160,20 @@ model User {
   displayName  String
   role         UserRole   @default(PLAYER)
   status       UserStatus @default(ACTIVE)
+  /// Перевіряє ігри й скарги. Окреме право, а не роль: майстер може бути модератором і далі вести ігри.
+  isModerator  Boolean    @default(false)
+  /// Пише статті в блог: лише власні, без перевірки кожної. Редакторам і адмінам це право не потрібне.
+  isAuthor     Boolean    @default(false)
+  blockedAt    DateTime?
+  /// Її бачить сам користувач при вході.
+  blockReason  String?
 
   avatarUrl String?
   bio       String?
 
   emailVerified              Boolean   @default(false)
+  /// Листи про ігри та заявки. На листи для входу й пароля не впливає.
+  gameEmailsEnabled          Boolean   @default(true)
   /// sha256 одноразового токена (сам токен у БД не зберігається). Унікальність = швидкий пошук + цілісність.
   emailVerificationToken     String?   @unique
   emailVerificationExpiresAt DateTime?
@@ -101,6 +188,16 @@ model User {
   bookmarks    Bookmark[]
   gamesMastered Game[]              @relation("GameMaster")
   gameApplications GameApplication[]
+  gameEvents       GameEvent[]
+  notifications    Notification[]
+  emailDeliveries  EmailDelivery[]
+  adminActions     AdminAction[]
+  reportsMade      Report[]      @relation("Reporter")
+  reportsAgainst   Report[]      @relation("ReportOwner")
+  communityMemberships CommunityMember[]
+  proposedCommunities  Community[]
+  communityEvents      CommunityEvent[] @relation("CommunityEventActor")
+  communityEventsAbout CommunityEvent[] @relation("CommunityEventPerson")
 
   @@index([role])
   @@index([status])
@@ -135,7 +232,6 @@ model Category {
   name        String
   slug        String      @unique
   description String?
-  type        ContentType?
 
   contentItems ContentItem[]
 
@@ -169,7 +265,6 @@ model ContentItem {
   coverPositionY Float   @default(0.5)
   coverScale     Float   @default(1)
   isFeatured     Boolean @default(false)
-  showOnHomePage Boolean @default(false)
 
   publishedAt DateTime?
 
@@ -179,8 +274,11 @@ model ContentItem {
   categoryId String?
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
+  /// Тег спільноти, лише для статей.
+  communityId String?
+  community   Community? @relation(fields: [communityId], references: [id], onDelete: SetNull)
+
   tags  ContentTag[]
-  games Game[]       @relation("GameSystem")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -188,8 +286,8 @@ model ContentItem {
   @@index([type])
   @@index([status])
   @@index([isFeatured])
-  @@index([showOnHomePage])
   @@index([publishedAt])
+  @@index([communityId])
 }
 
 model ContentTag {
@@ -209,7 +307,6 @@ model HomePageBlock {
   subtitle String?
   position Int               @default(0)
   enabled  Boolean           @default(true)
-  config   Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -217,66 +314,6 @@ model HomePageBlock {
   @@index([type])
   @@index([enabled])
   @@index([position])
-}
-
-/// Керований банер угорі головної. Singleton: завжди один рядок з id = "main".
-model HomeBanner {
-  id String @id @default("main")
-
-  isActive Boolean @default(false)
-
-  imageUrl       String?
-  coverPositionX Float   @default(0.5)
-  coverPositionY Float   @default(0.5)
-  coverScale     Float   @default(1)
-
-  /// Необов'язкове окреме зображення для телефона; без нього береться imageUrl з мобільним кадром.
-  mobileImageUrl       String?
-  mobileCoverPositionX Float   @default(0.5)
-  mobileCoverPositionY Float   @default(0.5)
-  mobileCoverScale     Float   @default(1)
-
-  badge       String?
-  title       String  @default("")
-  description String?
-
-  primaryButtonText   String?
-  primaryButtonUrl    String?
-  secondaryButtonText String?
-  secondaryButtonUrl  String?
-
-  /// Оформлення. Значення — лише з фіксованих списків у home-banner.design.ts.
-  layout            String  @default("LEFT")
-  textAlign         String  @default("LEFT")
-  mobileTextAlign   String  @default("CENTER")
-  verticalAlign     String  @default("CENTER")
-  textWidth         Int     @default(620)
-  titleSize         String  @default("MD")
-  mobileTitleSize   String  @default("MD")
-  textColor         String  @default("LIGHT")
-  textGap           String  @default("MD")
-  contentPadding    String  @default("MD")
-  desktopHeight     Int     @default(620)
-  mobileHeight      Int     @default(600)
-  badgeVisible      Boolean @default(true)
-  titleVisible      Boolean @default(true)
-  descriptionVisible Boolean @default(true)
-  overlayEnabled    Boolean @default(true)
-  overlayOpacity    Int     @default(76)
-  overlayDirection  String  @default("LEFT")
-  overlayColor      String  @default("DARK")
-  backgroundColor   String  @default("DARK")
-  primaryButtonVisible   Boolean @default(true)
-  secondaryButtonVisible Boolean @default(true)
-  primaryButtonStyle     String  @default("PRIMARY")
-  secondaryButtonStyle   String  @default("OUTLINE")
-  primaryButtonOrder     Int     @default(0)
-  secondaryButtonOrder   Int     @default(1)
-  primaryButtonNewTab    Boolean @default(true)
-  secondaryButtonNewTab  Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }
 
 /// Слайд головного банера. Чернетка й опублікований документ зберігаються окремо.
@@ -303,19 +340,31 @@ model Game {
   coverPositionY Float @default(0.5)
   coverScale     Float @default(1)
   status      GameStatus @default(DRAFT)
+  /// Порожньо, поки гру не намагалися опублікувати. На сайті лише APPROVED.
+  reviewStatus       GameReviewStatus?
+  /// Чому модератор повернув гру.
+  reviewReason       String?
+  /// Майстер-початківець змінив текст або обкладинку вже схваленої гри.
+  changedAfterReview Boolean           @default(false)
+  /// Гру назавжди прибрав із сайту модератор. Рядок лишається заради історії заявок.
+  removedAt     DateTime?
+  removedReason String?
   maxPlayers  Int?
   startsAt    DateTime?
 
   masterId String
-  master   User   @relation("GameMaster", fields: [masterId], references: [id], onDelete: Cascade)
-
-  systemId String?
-  system   ContentItem? @relation("GameSystem", fields: [systemId], references: [id], onDelete: SetNull)
+  master   User   @relation("GameMaster", fields: [masterId], references: [id], onDelete: Restrict)
 
   gameSystemId String?
   gameSystem   GameSystem? @relation(fields: [gameSystemId], references: [id], onDelete: SetNull)
 
+  /// Тег спільноти. Поставити його може лише учасник, але після виходу тег лишається.
+  communityId String?
+  community   Community? @relation(fields: [communityId], references: [id], onDelete: SetNull)
+
   applications GameApplication[]
+  events       GameEvent[]
+  emailDeliveries EmailDelivery[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -324,16 +373,20 @@ model Game {
   @@index([startsAt])
   @@index([masterId])
   @@index([gameSystemId])
+  @@index([communityId])
+  @@index([reviewStatus])
 }
 
 model GameApplication {
   id      String                  @id @default(cuid())
   gameId  String
-  game    Game                    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  game    Game                    @relation(fields: [gameId], references: [id], onDelete: Restrict)
   userId  String
-  user    User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
   status  GameApplicationStatus   @default(PENDING)
   message String?
+
+  events GameEvent[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -344,9 +397,141 @@ model GameApplication {
   @@index([status])
 }
 
+/// Журнал рішень: рядки лише додаються, у тій самій транзакції, що й сама дія.
+model GameEvent {
+  id            String             @id @default(cuid())
+  gameId        String
+  game          Game               @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  applicationId String?
+  application   GameApplication?   @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  type          GameEventType
+  actorId       String?
+  actor         User?              @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorRole     GameEventActorRole
+  /// Повідомлення гравця або причина майстра.
+  note          String?
+  /// previousStatus — для заявок; previousStartsAt/startsAt (UTC) — для перенесення.
+  data          Json?
+
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+
+  @@index([gameId, createdAt])
+  @@index([applicationId, createdAt])
+  @@index([actorId])
+}
+
+/// Журнал адміністрування: рядки лише додаються, у тій самій транзакції, що й сама дія.
+model AdminAction {
+  id         String            @id @default(cuid())
+  type       AdminActionType
+  /// Порожньо, якщо дію виконала серверна команда.
+  actorId    String?
+  actor      User?             @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  targetType AdminActionTarget
+  /// Без зовнішнього ключа: гру може бути видалено, а запис має лишитися.
+  targetId   String
+  /// Назва гри на момент дії. Імен людей тут немає: вони беруться з акаунта й зникають разом із ним.
+  targetTitle String?
+  reason     String?
+  before     Json?
+  after      Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([targetType, targetId])
+}
+
+/// Скарга на гру або профіль. Хто поскаржився, бачать лише модератори й адміни.
+model Report {
+  id         String       @id @default(cuid())
+  targetType ReportTarget
+  /// Без зовнішнього ключа: майстер може стерти гру, а скарга має лишитися.
+  targetId   String
+  /// Майстер гри або власник профілю.
+  ownerId    String
+  owner      User         @relation("ReportOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User         @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     ReportReason
+  comment    String?
+  /// { title, text } на момент скарги: потім автор може все змінити.
+  snapshot   Json?
+  status     ReportStatus @default(OPEN)
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId, status])
+  @@index([reporterId])
+  @@index([ownerId])
+}
+
+/// Сповіщення на сайті. Отримувачі фіксуються в момент події: пізніше склад гри може змінитися.
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String
+  recipient   User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  /// Заповнено рівно одне з двох: подія гри або подія спільноти (перевіряє CHECK у міграції).
+  eventId     String?
+  event       GameEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  communityEventId String?
+  communityEvent   CommunityEvent? @relation(fields: [communityEventId], references: [id], onDelete: Cascade)
+  /// Назва гри на момент події.
+  gameTitle   String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  /// Лист, у якому ця подія надсилається. Порожньо, якщо листа не передбачено.
+  emailDeliveryId String?
+  emailDelivery   EmailDelivery? @relation(fields: [emailDeliveryId], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, recipientId])
+  @@unique([communityEventId, recipientId])
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt])
+  @@index([emailDeliveryId])
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENT
+  /// Лист став неактуальним або людина вимкнула листи.
+  SKIPPED
+  FAILED
+}
+
+/// Черга листів. Ні адреси, ні тексту тут немає: лист складається з подій у момент відправлення.
+model EmailDelivery {
+  id          String              @id @default(cuid())
+  recipientId String
+  recipient   User                @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  gameId      String
+  game        Game                @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  type        GameEventType
+  status      EmailDeliveryStatus @default(PENDING)
+  attempts    Int                 @default(0)
+  sendAfter   DateTime
+  /// Лист зараз надсилається. Після цього часу його бере інша спроба (процес міг зупинитися).
+  lockedUntil DateTime?
+  /// Лише код помилки: відповідь SMTP може містити адресу.
+  lastError   String?
+  createdAt   DateTime            @default(now())
+
+  notifications Notification[]
+
+  @@index([status, sendAfter])
+  @@index([recipientId])
+  @@index([gameId])
+  @@index([createdAt])
+}
+
 // ─── Game Systems ──────────────────────────────────────────────────────────────
-// Таблиця Kit збережена без міграції (дані, FK GameSystem, закладки BookmarkTargetType.KIT).
-// Каталог наборів вилучено з продукту; DROP TABLE — лише після окремого дозволу.
 
 model GameSystem {
   id               String        @id @default(cuid())
@@ -366,30 +551,9 @@ model GameSystem {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
-  kits             Kit[]
   games            Game[]
 
   @@index([status])
-}
-
-model Kit {
-  id               String        @id @default(cuid())
-  title            String
-  slug             String        @unique
-  description      String
-  shortDescription String?
-  category         String?
-  priceText        String?
-  imageUrl         String?
-  status           ContentStatus @default(DRAFT)
-  publishedAt      DateTime?
-  systemId         String?
-  system           GameSystem?   @relation(fields: [systemId], references: [id], onDelete: SetNull)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-
-  @@index([status])
-  @@index([systemId])
 }
 
 model Bookmark {
@@ -414,10 +578,93 @@ model Community {
   coverPositionY Float   @default(0.5)
   coverScale     Float   @default(1)
   isPublished   Boolean  @default(true)
+  /// На сайті лише APPROVED. Запропонована користувачем спільнота чекає рішення адміна сайту.
+  reviewStatus  GameReviewStatus @default(APPROVED)
+  /// Чому адмін сайту повернув заявку.
+  reviewReason  String?
+  /// Хто запропонував; порожньо, якщо спільноту створив адмін сайту.
+  proposedById  String?
+  proposedBy    User?    @relation(fields: [proposedById], references: [id], onDelete: SetNull)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  members  CommunityMember[]
+  events   CommunityEvent[]
+  games    Game[]
+  articles ContentItem[]
+
   @@index([isPublished])
+  @@index([reviewStatus])
+  @@index([proposedById])
+}
+
+enum CommunityMemberStatus {
+  PENDING
+  MEMBER
+  REJECTED
+  /// Людина відкликала заявку сама, або її заблоковано.
+  WITHDRAWN
+  LEFT
+  REMOVED
+}
+
+/// Один рядок на людину: повторна заявка змінює його, а хід подій лежить у CommunityEvent.
+model CommunityMember {
+  id          String                @id @default(cuid())
+  communityId String
+  community   Community             @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      CommunityMemberStatus @default(PENDING)
+  /// Приймає людей і веде сторінку. Буває лише разом зі статусом MEMBER.
+  isAdmin     Boolean               @default(false)
+  /// Текст останньої заявки.
+  message     String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@unique([communityId, userId])
+  @@index([communityId, status])
+  @@index([userId])
+}
+
+enum CommunityEventType {
+  JOIN_REQUESTED
+  JOIN_WITHDRAWN
+  JOIN_APPROVED
+  JOIN_REJECTED
+  MEMBER_LEFT
+  MEMBER_REMOVED
+  COMMUNITY_ADMIN_GRANTED
+  COMMUNITY_ADMIN_REVOKED
+  COMMUNITY_PROPOSED
+  COMMUNITY_APPROVED
+  COMMUNITY_RETURNED
+  /// Адмін спільноти зняв її тег з чужої гри або статті.
+  COMMUNITY_UNTAGGED
+}
+
+model CommunityEvent {
+  id          String             @id @default(cuid())
+  communityId String
+  community   Community          @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  type        CommunityEventType
+  actorId     String?
+  actor       User?              @relation("CommunityEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  /// Кого стосується подія.
+  userId      String?
+  user        User?              @relation("CommunityEventPerson", fields: [userId], references: [id], onDelete: SetNull)
+  /// Текст заявки або причина рішення.
+  note        String?
+  /// Назва гри чи статті, з якої зняли тег.
+  itemTitle   String?
+  createdAt   DateTime           @default(now())
+
+  notifications Notification[]
+
+  @@index([communityId, createdAt])
+  @@index([actorId])
+  @@index([userId])
 }
 
 /// Оформлення сайту. Singleton: завжди один рядок з id = "main".

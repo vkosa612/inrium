@@ -1,9 +1,7 @@
-import { registerDecorator, ValidationOptions } from 'class-validator';
-
 /**
  * Допустимі посилання для кнопок: внутрішній маршрут (`/games?x=1#y`) або http(s)-URL.
  * Відхиляє javascript:/data:, `//host`, `/\host`, облікові дані в URL, пробіли та керівні символи.
- * Дзеркало для форми — apps/frontend/src/lib/home-banner.ts.
+ * Дзеркало для форми — apps/frontend/src/lib/safe-link-url.ts.
  */
 export function isSafeLinkUrl(value: unknown): boolean {
   if (typeof value !== 'string') return false;
@@ -21,19 +19,4 @@ export function isSafeLinkUrl(value: unknown): boolean {
   } catch {
     return false;
   }
-}
-
-export function IsSafeLinkUrl(options?: ValidationOptions) {
-  return (target: object, propertyName: string) => {
-    registerDecorator({
-      name: 'isSafeLinkUrl',
-      target: target.constructor,
-      propertyName,
-      options: {
-        message: 'Посилання має починатися з «/» (сторінка сайту) або з http(s)://',
-        ...options,
-      },
-      validator: { validate: (value: unknown) => isSafeLinkUrl(value) },
-    });
-  };
 }

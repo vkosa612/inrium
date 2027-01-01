@@ -5,7 +5,8 @@ import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import GameForm from '@/components/games/GameForm';
-import { apiGetGameById, type GameListItem } from '@/lib/api';
+import { apiGetGameById, type ManagedGame } from '@/lib/api';
+import { managedGameState } from '@/lib/game-labels';
 import { formatApiError } from '@/lib/formatApiError';
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export default function MyGameEditPageClient({ id }: Props) {
-  const [game, setGame] = useState<GameListItem | null>(null);
+  const [game, setGame] = useState<ManagedGame | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -53,8 +54,28 @@ export default function MyGameEditPageClient({ id }: Props) {
               <Link href="/my/games" style={{ color: 'var(--success)', fontWeight: 600, textDecoration: 'none' }}>← Назад до моїх ігор</Link>
             </div>
           </div>
+        ) : game?.removedAt ? (
+          <p style={{ color: 'var(--text-dim)' }}>
+            Модератор прибрав цю гру з сайту, змінити її вже не можна. Причина: {game.removedReason}{' '}
+            <Link href="/my/games" style={{ color: 'var(--success)', fontWeight: 600, textDecoration: 'none' }}>Назад до моїх ігор</Link>
+          </p>
+        ) : game?.status === 'CANCELLED' ? (
+          <p style={{ color: 'var(--text-dim)' }}>
+            Гру скасовано, змінити її вже не можна.{' '}
+            <Link href="/my/games" style={{ color: 'var(--success)', fontWeight: 600, textDecoration: 'none' }}>Назад до моїх ігор</Link>
+          </p>
         ) : game ? (
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 16, padding: 32 }}>
+            {game.reviewStatus === 'PENDING' && (
+              <p style={{ margin: '0 0 20px', fontSize: 14, color: 'var(--accent-text)' }}>
+                Гра на перевірці. Вона зʼявиться на сайті, щойно її схвалить модератор.
+              </p>
+            )}
+            {managedGameState(game).note && (
+              <p style={{ margin: '0 0 20px', fontSize: 14, color: 'var(--danger)', overflowWrap: 'anywhere' }}>
+                Модератор просить виправити: {managedGameState(game).note}
+              </p>
+            )}
             <GameForm initial={game} />
           </div>
         ) : null}

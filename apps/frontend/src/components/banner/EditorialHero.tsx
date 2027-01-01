@@ -6,13 +6,11 @@ import CoverImage from '@/components/CoverImage';
 import { resolveMediaUrl, type ContentItem } from '@/lib/api';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
 import type { BannerDocument } from '@/lib/banner-document';
-import { isSafeLinkUrl } from '@/lib/home-banner';
+import { isSafeLinkUrl } from '@/lib/safe-link-url';
 
 const TYPE_LABEL: Record<string, string> = {
   NEWS: 'Новини',
   ARTICLE: 'Стаття',
-  GAME_SYSTEM: 'Ігрова система',
-  KIT: 'Матеріал',
   HELP_PAGE: 'Довідка',
 };
 

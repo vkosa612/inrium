@@ -1,6 +1,6 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import MarkdownContent from '@/components/MarkdownContent';
@@ -9,8 +9,11 @@ import { fetchContentBySlug, fetchContent, resolveAbsoluteMediaUrl, resolveMedia
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
 import { SITE_URL } from '@/lib/site-config';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 const BASE_URL = SITE_URL;
 
@@ -39,22 +42,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 const TYPE_LABEL: Record<string, string> = {
-  NEWS: 'Новини', ARTICLE: 'Стаття', GAME_SYSTEM: 'Ігрова система',
-  KIT: 'Набір', HELP_PAGE: 'Довідка',
+  NEWS: 'Новини', ARTICLE: 'Стаття',
+  HELP_PAGE: 'Довідка',
 };
 const TYPE_COLOR: Record<string, string> = {
-  NEWS: '#f59e0b', ARTICLE: '#ec4899', GAME_SYSTEM: '#22d3ee',
-  KIT: '#10b981', HELP_PAGE: '#f97316',
+  NEWS: '#f59e0b', ARTICLE: '#ec4899',
+  HELP_PAGE: '#f97316',
 };
 const TYPE_HREF: Record<string, string> = {
-  NEWS: '/news', ARTICLE: '/articles', GAME_SYSTEM: '/systems',
-  KIT: '/articles', HELP_PAGE: '/',
+  NEWS: '/news', ARTICLE: '/articles',
+  HELP_PAGE: '/',
 };
-
-function formatDate(d: string | null) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString('uk-UA', { year: 'numeric', month: 'long', day: 'numeric' });
-}
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -63,12 +61,7 @@ interface Props {
 export default async function ContentSlugPage({ params }: Props) {
   const { slug } = await params;
 
-  let item;
-  try {
-    item = await fetchContentBySlug(slug);
-  } catch {
-    notFound();
-  }
+  const item = await orNotFound(fetchContentBySlug(slug));
 
   // Related: same type, exclude current
   let related: Awaited<ReturnType<typeof fetchContent>>['items'] = [];
@@ -80,7 +73,7 @@ export default async function ContentSlugPage({ params }: Props) {
   const typeColor = TYPE_COLOR[item.type] ?? 'var(--accent-text)';
   const typeLabel = TYPE_LABEL[item.type] ?? item.type;
   const typeHref = TYPE_HREF[item.type] ?? '/';
-  const publishedDate = formatDate(item.publishedAt ?? item.createdAt);
+  const publishedDate = formatKyivDate(item.publishedAt ?? item.createdAt);
 
   return (
     <>
@@ -126,6 +119,11 @@ export default async function ContentSlugPage({ params }: Props) {
             {item.category && (
               <Link href={`${typeHref}?category=${item.category.slug}`} style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-dim)', background: 'var(--bg-card)', border: '1px solid var(--border)', padding: '3px 10px', borderRadius: 20, textDecoration: 'none' }}>
                 {item.category.name}
+              </Link>
+            )}
+            {item.community && (
+              <Link href={`/communities/${item.community.slug}`} style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent-text)', background: 'var(--bg-card)', border: '1px solid var(--border)', padding: '3px 10px', borderRadius: 20, textDecoration: 'none' }}>
+                Спільнота: {item.community.name}
               </Link>
             )}
             <time style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>{publishedDate}</time>

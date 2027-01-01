@@ -34,6 +34,11 @@ export class ContentQueryDto {
   @IsString()
   tag?: string;
 
+  @ApiPropertyOptional({ description: 'Filter by community slug' })
+  @IsOptional()
+  @IsString()
+  community?: string;
+
   @ApiPropertyOptional({ description: 'Search in title' })
   @IsOptional()
   @IsString()

@@ -100,7 +100,7 @@ function AdminHomeBlocksContent() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {blocks.filter((block) => block.type !== 'KITS' && block.type !== 'HERO').map((block) => (
+            {blocks.map((block) => (
               <div
                 key={block.id}
                 style={{

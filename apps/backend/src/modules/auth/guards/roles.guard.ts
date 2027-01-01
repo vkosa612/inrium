@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
+import { RIGHT_KEY, type UserRight } from '../decorators/allow-right.decorator';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import type { UserPublic } from '../types/auth-response.type';
 
@@ -34,6 +35,12 @@ export class RolesGuard implements CanActivate {
     if (!user) {
       throw new ForbiddenException('Потрібна авторизація');
     }
+
+    const right = this.reflector.getAllAndOverride<UserRight | undefined>(RIGHT_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (right && user[right]) return true;
 
     if (!requiredRoles.includes(user.role)) {
       const labels = requiredRoles.map((r) => ROLE_LABEL[r] ?? r).join(' або ');

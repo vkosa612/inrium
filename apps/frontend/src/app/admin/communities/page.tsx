@@ -2,34 +2,34 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import Header from '@/components/Header';
-import Footer from '@/components/Footer';
+import { formatKyivDateTime } from '@inrium/shared';
 import AdminRouteShell from '@/components/admin/AdminRouteShell';
-import { apiDeleteCommunity, apiGetAdminCommunities, type Community } from '@/lib/api';
+import CoverImage from '@/components/CoverImage';
+import MarkdownContent from '@/components/MarkdownContent';
+import ReasonDialog from '@/components/games/ReasonDialog';
+import { buttonStyle, cardStyle, dangerButtonStyle, ErrorNote, ListPlaceholder, Pager, PanelPage } from '@/components/Panel';
+import { useNotifications } from '@/context/NotificationsContext';
+import { usePagedList } from '@/hooks/usePagedList';
+import {
+  apiApproveCommunity, apiDeleteCommunity, apiGetAdminCommunities, apiGetProposalQueue, apiReturnCommunity, resolveMediaUrl,
+  type AdminCommunity, type WaitingProposal,
+} from '@/lib/api';
+import { coverFocusFromEntity } from '@/lib/cover-focus';
+import { formatApiError } from '@/lib/formatApiError';
+import { keepLineBreaks } from '@/lib/markdown-text';
 
-function formatApiError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : 'Помилка завантаження';
-  if (/403|forbidden|заборонено/i.test(msg)) return 'Доступ заборонено. Потрібна роль ADMIN.';
-  if (/401|unauthorized|авториз/i.test(msg)) return 'Сесію закінчено. Увійдіть знову.';
-  if (/500|internal/i.test(msg)) return 'Помилка сервера. Спробуйте пізніше.';
-  return msg;
-}
-
-function AdminCommunitiesContent() {
-  const [items, setItems] = useState<Community[]>([]);
-  const [loading, setLoading] = useState(true);
+function AdminCommunities() {
+  const [items, setItems] = useState<AdminCommunity[] | null>(null);
   const [error, setError] = useState('');
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<AdminCommunity | null>(null);
+  const closeDialog = useCallback(() => setDeleting(null), []);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
     try {
       setItems(await apiGetAdminCommunities());
-    } catch (e) {
-      setError(formatApiError(e));
-    } finally {
-      setLoading(false);
+      setError('');
+    } catch (err) {
+      setError(formatApiError(err));
     }
   }, []);
 
@@ -37,155 +37,130 @@ function AdminCommunitiesContent() {
     void load();
   }, [load]);
 
-  async function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Видалити спільноту "${name}"?`)) return;
-    setDeleting(id);
+  return (
+    <PanelPage
+      title="Спільноти"
+      count={items?.length}
+      parent={{ label: 'Адмін', href: '/admin' }}
+      action={<Link href="/admin/communities/new" className="btn btn--primary">Створити спільноту</Link>}
+    >
+      {deleting && (
+        <ReasonDialog
+          title={`Видалити спільноту «${deleting.name}»?`}
+          reason="none"
+          confirmLabel="Видалити"
+          onConfirm={async () => {
+            await apiDeleteCommunity(deleting.id);
+            await load();
+          }}
+          onClose={closeDialog}
+        >
+          Відновити її та список учасників ({deleting.memberCount}) буде неможливо. Ігри й статті лишаться на сайті без тега.
+          Щоб лише сховати спільноту, зніміть позначку «Опубліковано» в редагуванні.
+        </ReasonDialog>
+      )}
+      <Proposals onApproved={load} />
+      <ErrorNote>{error}</ErrorNote>
+      {!items?.length && !error && <ListPlaceholder loading={!items} empty="Спільнот поки немає." />}
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {items?.map((c) => (
+          <li key={c.id} style={{ ...cardStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>{c.name}</div>
+              <div style={{ marginTop: 4, fontSize: 13, color: 'var(--text-muted)' }}>
+                /{c.slug} · {c.isPublished ? 'Опубліковано' : 'Приховано'} · Учасників: {c.memberCount}
+                {c.pendingCount > 0 && ` · Заявок: ${c.pendingCount}`}
+              </div>
+              {c.adminCount === 0 && <div style={{ marginTop: 4, fontSize: 13, color: 'var(--accent-text)' }}>Без адміна: вступити не можна</div>}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link href={`/my/communities/${c.id}`} style={buttonStyle}>Люди та матеріали</Link>
+              <Link href={`/admin/communities/${c.id}/edit`} style={buttonStyle}>Редагувати</Link>
+              <button type="button" onClick={() => setDeleting(c)} style={dangerButtonStyle}>Видалити</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </PanelPage>
+  );
+}
+
+/** Спільноти від користувачів, які чекають рішення. */
+function Proposals({ onApproved }: { onApproved: () => Promise<void> }) {
+  const { refreshModeration } = useNotifications();
+  const list = usePagedList<WaitingProposal, { page: number }>(apiGetProposalQueue, { page: 1 });
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [returning, setReturning] = useState<WaitingProposal | null>(null);
+  const closeDialog = useCallback(() => setReturning(null), []);
+
+  async function approve(proposal: WaitingProposal) {
+    setSavingId(proposal.id);
     try {
-      await apiDeleteCommunity(id);
-      setItems((prev) => prev.filter((c) => c.id !== id));
-    } catch (e) {
-      alert(formatApiError(e));
+      await apiApproveCommunity(proposal.id, proposal.updatedAt);
+      await Promise.all([onApproved(), refreshModeration()]);
+      list.reload();
+    } catch (err) {
+      list.setError(`${proposal.name}: ${formatApiError(err)}`);
     } finally {
-      setDeleting(null);
+      setSavingId(null);
     }
   }
 
+  if (!list.total && !list.error) return null;
   return (
-    <>
-      <Header />
-      <main style={{ minHeight: '100vh' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto', padding: '32px 24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-            <div>
-              <div style={{ fontSize: 13, marginBottom: 4 }}>
-                <Link href="/admin" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-                  ← Адмін
-                </Link>
+    <section style={{ marginBottom: 32 }}>
+      <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 12px' }}>Нові заявки ({list.total ?? 0})</h2>
+      {returning && (
+        <ReasonDialog
+          title={`Повернути «${returning.name}» на доопрацювання?`}
+          reason="required"
+          reasonHint="Автор побачить причину й зможе надіслати заявку знову."
+          confirmLabel="Повернути"
+          onConfirm={async (reason) => {
+            await apiReturnCommunity(returning.id, reason);
+            list.reload();
+            await refreshModeration();
+          }}
+          onClose={closeDialog}
+        >
+          Спільнота не зʼявиться на сайті, доки ви її не схвалите.
+        </ReasonDialog>
+      )}
+      <ErrorNote>{list.error}</ErrorNote>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {list.items.map((proposal) => {
+          const cover = resolveMediaUrl(proposal.coverImageUrl);
+          return (
+            <article key={proposal.id} style={cardStyle}>
+              <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{proposal.name}</h3>
+              <p style={{ margin: '4px 0 12px', fontSize: 13, color: 'var(--text-muted)' }}>
+                Адреса: /communities/{proposal.slug} · Автор:{' '}
+                <Link href={`/users/${proposal.proposedBy.id}`} style={{ color: 'var(--accent-text)' }}>{proposal.proposedBy.displayName}</Link>
+                {' '}· {formatKyivDateTime(proposal.updatedAt)}
+              </p>
+              {cover && <CoverImage src={cover} alt="" focus={coverFocusFromEntity(proposal)} aspectRatio={16 / 9} radius={8} style={{ maxWidth: 360, marginBottom: 12 }} />}
+              <MarkdownContent content={keepLineBreaks(proposal.description)} />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" disabled={savingId === proposal.id} onClick={() => void approve(proposal)} style={{ ...buttonStyle, color: 'var(--success)' }}>
+                  Схвалити й опублікувати
+                </button>
+                <button type="button" disabled={savingId === proposal.id} onClick={() => setReturning(proposal)} style={dangerButtonStyle}>
+                  Повернути на доопрацювання
+                </button>
               </div>
-              <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)' }}>Спільноти</h1>
-            </div>
-            <Link
-              href="/admin/communities/new"
-              style={{
-                padding: '10px 20px',
-                background: '#f7971f',
-                color: '#111',
-                fontWeight: 700,
-                borderRadius: 8,
-                textDecoration: 'none',
-                fontSize: 14,
-              }}
-            >
-              + Створити спільноту
-            </Link>
-          </div>
-
-          {error && (
-            <div
-              style={{
-                padding: '12px 16px',
-                background: 'rgba(239,68,68,0.08)',
-                border: '1px solid rgba(239,68,68,0.25)',
-                borderRadius: 8,
-                color: 'var(--danger)',
-                fontSize: 13,
-                marginBottom: 16,
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          {loading && <p style={{ color: 'var(--text-muted)' }}>Завантаження спільнот…</p>}
-
-          {!loading && !error && items.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '60px 24px', color: 'var(--text-muted)' }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>👥</div>
-              <p style={{ margin: '0 0 16px', fontSize: 15 }}>Спільнот поки немає.</p>
-              <Link
-                href="/admin/communities/new"
-                style={{
-                  display: 'inline-block',
-                  padding: '10px 20px',
-                  background: '#f7971f',
-                  color: '#111',
-                  fontWeight: 700,
-                  borderRadius: 8,
-                  textDecoration: 'none',
-                  fontSize: 14,
-                }}
-              >
-                Створити першу спільноту
-              </Link>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {items.map((c) => (
-              <div
-                key={c.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 16,
-                  padding: '16px 18px',
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 10,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, color: 'var(--text)' }}>{c.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    /{c.slug} · {c.isPublished ? 'Опубліковано' : 'Приховано'}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <Link
-                    href={`/admin/communities/${c.id}/edit`}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 8,
-                      border: '1px solid var(--border)',
-                      color: 'var(--text)',
-                      textDecoration: 'none',
-                      fontSize: 13,
-                    }}
-                  >
-                    Редагувати
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={deleting === c.id}
-                    onClick={() => void handleDelete(c.id, c.name)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(239,68,68,0.3)',
-                      background: 'transparent',
-                      color: 'var(--danger)',
-                      cursor: 'pointer',
-                      fontSize: 13,
-                    }}
-                  >
-                    {deleting === c.id ? '…' : 'Видалити'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </>
+            </article>
+          );
+        })}
+      </div>
+      <Pager page={list.query.page} totalPages={list.totalPages} onPage={list.setPage} />
+    </section>
   );
 }
 
 export default function AdminCommunitiesPage() {
   return (
     <AdminRouteShell requirement="ADMIN">
-      <AdminCommunitiesContent />
+      <AdminCommunities />
     </AdminRouteShell>
   );
 }

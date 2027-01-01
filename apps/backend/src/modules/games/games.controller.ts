@@ -16,17 +16,22 @@ import { UserRole } from '@prisma/client';
 import type { FastifyRequest } from 'fastify';
 import { SkipResponseWrap } from '../../common/decorators/skip-response-wrap.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AccountLimit } from '../../common/security/account-limit.guard';
+import { RefreshesPages } from '../../common/page-cache/refreshes-pages';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { UserPublic } from '../auth/types/auth-response.type';
 import { readUploadedFile } from '../uploads/read-upload';
 import { ApplyGameDto } from './dto/apply-game.dto';
+import { ReasonDto } from './dto/reason.dto';
 import { CreateGameDto } from './dto/create-game.dto';
 import { GameQueryDto } from './dto/game-query.dto';
 import { UpdateGameDto } from './dto/update-game.dto';
 import { GamesService } from './games.service';
 
+/** Керувати грою може її власник або адмін (перевіряє сервіс), навіть якщо роль майстра вже забрали. */
 @ApiTags('games')
+@RefreshesPages('games')
 @Controller('games')
 export class GamesController {
   constructor(private readonly gamesService: GamesService) {}
@@ -40,10 +45,16 @@ export class GamesController {
 
   @Get('my/games')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'List games managed by current user (or all for ADMIN)' })
   listMyGames(@CurrentUser() user: UserPublic) {
     return this.gamesService.listMyGames(user);
+  }
+
+  @Get('my/publishing')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Whether new games of the current user are reviewed before publication' })
+  publishing(@CurrentUser() user: UserPublic) {
+    return this.gamesService.publishing(user);
   }
 
   @Get('my/applications')
@@ -55,7 +66,6 @@ export class GamesController {
 
   @Get('by-id/:id')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get game by ID for management (owner or admin)' })
   findByIdForManage(@Param('id') id: string, @CurrentUser() user: UserPublic) {
     return this.gamesService.findByIdForManage(id, user);
@@ -63,7 +73,6 @@ export class GamesController {
 
   @Get('by-id/:id/applications')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'List applications for a game (owner or admin)' })
   listGameApplications(@Param('id') id: string, @CurrentUser() user: UserPublic) {
     return this.gamesService.listGameApplications(id, user);
@@ -77,6 +86,7 @@ export class GamesController {
   }
 
   @Post()
+  @AccountLimit('create-game', 10)
   @ApiBearerAuth()
   @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Create game session' })
@@ -86,7 +96,6 @@ export class GamesController {
 
   @Patch(':id')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Update game (owner or admin)' })
   update(
     @Param('id') id: string,
@@ -98,17 +107,24 @@ export class GamesController {
 
   @Delete(':id')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @SkipResponseWrap()
-  @ApiOperation({ summary: 'Delete game (owner or admin)' })
+  @ApiOperation({ summary: 'Delete game without applications (owner or admin)' })
   remove(@Param('id') id: string, @CurrentUser() user: UserPublic) {
     return this.gamesService.remove(id, user);
   }
 
-  @Post(':id/cover')
+  @Post(':id/cancel')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel game for good, keeping applications (owner or admin)' })
+  cancelGame(@Param('id') id: string, @Body() dto: ReasonDto, @CurrentUser() user: UserPublic) {
+    return this.gamesService.cancel(id, user, dto?.reason);
+  }
+
+  @Post(':id/cover')
+  @AccountLimit('upload', 20)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Upload cover image for own game (GM owner or ADMIN)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -127,6 +143,8 @@ export class GamesController {
   }
 
   @Post(':id/apply')
+  @AccountLimit('apply', 10)
+  @RefreshesPages()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Apply to join a game' })
   apply(
@@ -139,7 +157,6 @@ export class GamesController {
 
   @Patch(':id/applications/:appId/approve')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Approve application' })
   approve(
     @Param('id') id: string,
@@ -150,18 +167,20 @@ export class GamesController {
   }
 
   @Patch(':id/applications/:appId/reject')
+  @RefreshesPages()
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Reject application' })
   reject(
     @Param('id') id: string,
     @Param('appId') appId: string,
+    @Body() dto: ReasonDto,
     @CurrentUser() user: UserPublic,
   ) {
-    return this.gamesService.updateApplication(id, appId, 'reject', user);
+    return this.gamesService.updateApplication(id, appId, 'reject', user, dto?.reason);
   }
 
   @Patch(':id/applications/:appId/cancel')
+  @RefreshesPages()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cancel own application' })
   cancel(
@@ -174,14 +193,14 @@ export class GamesController {
 
   @Patch(':id/applications/:appId/remove')
   @ApiBearerAuth()
-  @Roles(UserRole.GAME_MASTER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Remove approved player from game (master or admin)' })
   removePlayer(
     @Param('id') id: string,
     @Param('appId') appId: string,
+    @Body() dto: ReasonDto,
     @CurrentUser() user: UserPublic,
   ) {
-    return this.gamesService.removeApplication(id, appId, user);
+    return this.gamesService.removeApplication(id, appId, user, dto?.reason);
   }
 
   @Public()

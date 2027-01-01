@@ -69,6 +69,12 @@ const TOKEN_PATHS = ['/reset-password', '/verify-email'];
 const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  experimental: {
+    // Кеш сторінок лише в пам'яті (LRU до 50 МБ): випадкові адреси від ботів не забивають диск.
+    isrFlushToDisk: false,
+    // Скільки браузер переглядає вже відкриту сторінку без запиту (типово 5 хв — задовго для складу гри).
+    staleTimes: { static: 30 },
+  },
   outputFileTracingRoot: path.join(__dirname, '../../'),
   transpilePackages: [
     'react-markdown',

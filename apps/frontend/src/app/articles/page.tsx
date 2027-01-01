@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import FilterBar from '@/components/FilterBar';
@@ -8,8 +9,6 @@ import { fetchContent, resolveMediaUrl, type ContentItem } from '@/lib/api';
 import CoverImage from '@/components/CoverImage';
 import { COVER_ASPECT_RATIO, coverFocusFromEntity } from '@/lib/cover-focus';
 
-export const dynamic = 'force-dynamic';
-
 const ITEMS_PER_PAGE = 10;
 
 export const metadata: Metadata = {
@@ -17,11 +16,6 @@ export const metadata: Metadata = {
   description: 'Огляди, гайди та статті про настільні рольові ігри',
   openGraph: { title: 'Статті — INRIUM', description: 'Огляди, гайди та статті про настільні рольові ігри', type: 'website' },
 };
-
-function formatDate(d: string | null) {
-  if (!d) return '';
-  return new Date(d).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
-}
 
 function ArticleCard({ item }: { item: ContentItem }) {
   return (
@@ -55,7 +49,7 @@ function ArticleCard({ item }: { item: ContentItem }) {
           </div>
         </div>
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatDate(item.publishedAt ?? item.createdAt)}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{formatKyivDate(item.publishedAt ?? item.createdAt)}</span>
         </div>
         </div>
       </article>
@@ -72,20 +66,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
   const { category, tag, search } = sp;
   const page = Math.max(1, parseInt(sp.page ?? '1', 10) || 1);
 
-  let items: ContentItem[] = [];
-  let total = 0;
-  let totalPages = 1;
-  let hasNextPage = false;
-  let hasPrevPage = false;
-
-  try {
-    const result = await fetchContent({ type: 'ARTICLE', limit: ITEMS_PER_PAGE, page, category, tag, search });
-    items = result.items;
-    total = result.total;
-    totalPages = result.totalPages;
-    hasNextPage = result.hasNextPage ?? false;
-    hasPrevPage = result.hasPrevPage ?? false;
-  } catch { /* non-critical */ }
+  const { items, total, totalPages, hasNextPage, hasPrevPage } = await fetchContent({ type: 'ARTICLE', limit: ITEMS_PER_PAGE, page, category, tag, search });
 
   const activeFilters: Record<string, string | undefined> = { category, tag, search };
 

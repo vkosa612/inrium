@@ -1,6 +1,6 @@
 /* Головна сторінка: банер, секції, картки. Кольори — лише токени з globals.css. */
 
-/* ── Банер (components/HomeBanner.tsx) ── */
+/* ── Банер (components/banner, HomeBannerFallback.tsx) ── */
 /* На сайті банер заходить під прозору шапку; у прев'ю адмінки відступу немає. */
 .home-page {
   min-height: 70vh;
@@ -252,208 +252,6 @@
 .home-hero {
   --banner-top: 0px;
 }
-.home-banner-container {
-  container-type: inline-size;
-}
-.home-banner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  /* Лише min-height: довгий текст збільшує банер, а не обрізається. */
-  min-height: var(--banner-mobile-height, 600px);
-  background: #0a0a0a;
-  color: #f9f9f9;
-}
-.home-banner[data-bg='BLACK'] { background: #000; }
-.home-banner[data-bg='ACCENT'] { background: #ffda55; color: #0a0a0a; }
-.home-banner[data-bg='LIGHT'] { background: #f9f9f9; color: #111; }
-.home-banner[data-valign='TOP'] { justify-content: flex-start; }
-.home-banner[data-valign='BOTTOM'] { justify-content: flex-end; }
-.home-banner[data-color='DARK'] { color: #111; }
-.home-banner[data-color='ACCENT'] { color: #ffda55; }
-.home-banner[data-color='LIGHT'] { color: #f9f9f9; }
-.home-banner__media,
-.home-banner__overlay {
-  position: absolute;
-  inset: 0;
-}
-.home-banner__media--desktop {
-  display: none;
-}
-/* Під текстом сумарне затемнення ≥ 0.75, щоб він читався й на білому зображенні; низ зливається з фоном. */
-.home-banner__overlay {
-  background: rgba(10, 10, 10, var(--banner-overlay-opacity, 0.76));
-}
-.home-banner[data-overlay-color='BLACK'] .home-banner__overlay { background: rgba(0, 0, 0, var(--banner-overlay-opacity, 0.76)); }
-.home-banner[data-overlay-color='ACCENT'] .home-banner__overlay { background: rgba(255, 218, 85, var(--banner-overlay-opacity, 0.45)); }
-.home-banner[data-overlay='LEFT'] .home-banner__overlay {
-  background: linear-gradient(to right, rgba(10, 10, 10, var(--banner-overlay-opacity, 0.76)), rgba(10, 10, 10, 0.15));
-}
-.home-banner[data-overlay='RIGHT'] .home-banner__overlay {
-  background: linear-gradient(to left, rgba(10, 10, 10, var(--banner-overlay-opacity, 0.76)), rgba(10, 10, 10, 0.15));
-}
-.home-banner[data-overlay='BOTTOM'] .home-banner__overlay {
-  background: linear-gradient(to top, rgba(10, 10, 10, var(--banner-overlay-opacity, 0.82)), rgba(10, 10, 10, 0.1));
-}
-.home-banner__content {
-  position: relative;
-  padding: 32px 20px 48px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.home-banner[data-align-mobile='LEFT'] .home-banner__content { text-align: left; }
-.home-banner[data-align-mobile='RIGHT'] .home-banner__content { text-align: right; }
-.home-banner[data-pad='SM'] .home-banner__content { padding-block: 20px 28px; }
-.home-banner[data-pad='LG'] .home-banner__content { padding-block: 48px 64px; }
-.home-banner[data-gap='SM'] .home-banner__description { margin-top: 8px; }
-.home-banner[data-gap='LG'] .home-banner__description { margin-top: 28px; }
-.home-banner[data-gap='SM'] .home-banner__buttons { margin-top: 16px; }
-.home-banner[data-gap='LG'] .home-banner__buttons { margin-top: 40px; }
-.home-banner[data-title-mobile='SM'] .home-banner__title { font-size: 24px; }
-.home-banner[data-title-mobile='LG'] .home-banner__title { font-size: 34px; }
-.home-banner__badge {
-  margin-bottom: 20px;
-  color: inherit;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.3;
-}
-.home-banner__title {
-  margin: 0;
-  color: inherit;
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1.22;
-  text-wrap: balance;
-}
-.home-banner__description {
-  margin: 20px 0 0;
-  color: inherit;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1.55;
-  white-space: pre-line;
-  opacity: 0.88;
-}
-.home-banner__buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 32px;
-}
-.home-banner__button {
-  justify-content: space-between;
-  min-height: 56px;
-  padding: 10px 18px;
-  font-size: 16px;
-  text-align: left;
-  white-space: normal;
-}
-.home-banner__button.btn--ghost {
-  background: rgba(var(--bg-rgb), 0.7);
-}
-
-@container (min-width: 640px) {
-  .home-banner {
-    min-height: var(--banner-desktop-height, 620px);
-  }
-  .home-banner[data-layout='COMPACT'] { min-height: min(var(--banner-desktop-height, 620px), 420px); }
-  .home-banner[data-layout='CINEMATIC'] { min-height: max(var(--banner-desktop-height, 620px), 720px); }
-  .home-banner__media--desktop {
-    display: block;
-  }
-  .home-banner__media--mobile {
-    display: none;
-  }
-  .home-banner__content {
-    padding: 40px var(--page-gutter) 56px;
-    text-align: left;
-  }
-  .home-banner[data-align='CENTER'] .home-banner__content,
-  .home-banner[data-layout='CENTER'] .home-banner__content { text-align: center; }
-  .home-banner[data-align='RIGHT'] .home-banner__content,
-  .home-banner[data-layout='RIGHT'] .home-banner__content { text-align: right; }
-  .home-banner[data-layout='CENTER'] .home-banner__title,
-  .home-banner[data-layout='CENTER'] .home-banner__description,
-  .home-banner[data-layout='CENTER'] .home-banner__buttons,
-  .home-banner[data-align='CENTER'] .home-banner__title,
-  .home-banner[data-align='CENTER'] .home-banner__description,
-  .home-banner[data-align='CENTER'] .home-banner__buttons { margin-inline: auto; }
-  .home-banner[data-layout='RIGHT'] .home-banner__title,
-  .home-banner[data-layout='RIGHT'] .home-banner__description,
-  .home-banner[data-layout='RIGHT'] .home-banner__buttons,
-  .home-banner[data-align='RIGHT'] .home-banner__title,
-  .home-banner[data-align='RIGHT'] .home-banner__description,
-  .home-banner[data-align='RIGHT'] .home-banner__buttons { margin-left: auto; }
-  .home-banner__title,
-  .home-banner__description,
-  .home-banner__buttons {
-    max-width: min(var(--banner-text-width, 620px), 54cqi);
-  }
-  .home-banner[data-title='SM'] .home-banner__title { font-size: 28px; }
-  .home-banner[data-title='LG'] .home-banner__title { font-size: clamp(36px, 3.2cqi, 52px); }
-  .home-banner__badge {
-    max-width: 54cqi;
-    margin-bottom: 28px;
-    font-size: clamp(20px, 2cqi, 30px);
-  }
-  .home-banner__title {
-    font-size: clamp(28px, 2.6cqi, 42px);
-  }
-  .home-banner__description {
-    font-size: clamp(16px, 1.3cqi, 20px);
-  }
-  .home-banner__buttons {
-    flex-flow: row wrap;
-    gap: 16px;
-    margin-top: 40px;
-  }
-  .home-banner__button {
-    min-width: 200px;
-  }
-}
-/* Композиція «текст ліворуч» на широкому банері: текст на чорному тлі, зображення окремою панеллю, як у новому макеті. */
-@container (min-width: 900px) {
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr);
-    align-items: center;
-    gap: 28px;
-    padding: 28px var(--page-gutter) 36px;
-  }
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) .home-banner__media--desktop {
-    position: relative;
-    inset: auto;
-    grid-column: 2;
-    grid-row: 1;
-    width: 100%;
-    min-height: 360px;
-    height: min(520px, 72cqi);
-    border-radius: 28px;
-    overflow: hidden;
-    background: #ffda55;
-  }
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) .home-banner__overlay {
-    display: none;
-  }
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) .home-banner__content {
-    grid-column: 1;
-    grid-row: 1;
-    max-width: none;
-    padding: 12px 8px;
-  }
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) .home-banner__title,
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) .home-banner__description,
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) .home-banner__buttons,
-  .home-banner[data-layout='LEFT']:not(.home-banner--plain) .home-banner__badge {
-    max-width: none;
-  }
-}
-/* Без зображення висока порожня область не потрібна. */
-.home-banner.home-banner--plain {
-  min-height: 340px;
-}
 
 .home-banner-fallback {
   padding-block: 0;
@@ -681,14 +479,11 @@ h3 .home-card__link {
 .home-card__title--small {
   font-size: 18px;
 }
-.home-card__head::after {
-  content: '';
-  display: block;
-  clear: both;
-}
+/* Окремий рядок: повна дата з позначкою «за Києвом» поруч із назвою стискала б її. */
 .home-card__date {
-  float: right;
-  margin: -14px -16px 8px 10px;
+  display: block;
+  width: fit-content;
+  margin: -14px -16px 8px auto;
   padding: 11px 16px;
   background: transparent;
   color: var(--accent-text);
@@ -780,12 +575,6 @@ h3 .home-card__link {
   /* В одній колонці заглушка без обкладинки лише подовжує сторінку. */
   .home-card__media:empty {
     display: none;
-  }
-  .home-card__date {
-    display: block;
-    float: none;
-    width: fit-content;
-    margin: -14px -16px 8px auto;
   }
 }
 @media (min-width: 1360px) {
