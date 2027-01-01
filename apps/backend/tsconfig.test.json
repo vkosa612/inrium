@@ -3,6 +3,7 @@
   "compilerOptions": {
     "types": ["jest", "node"],
     "allowJs": true,
+    "resolveJsonModule": true,
     "noEmit": true,
     "incremental": false
   },

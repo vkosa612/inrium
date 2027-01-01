@@ -1,4 +1,5 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { assertDescribed } from './openapi-check';
 
 export interface ApiResult {
   status: number;
@@ -192,6 +193,7 @@ export class TestClient {
     } catch {
       json = null;
     }
+    assertDescribed(method, url, response.statusCode, json);
 
     const setCookies = ([] as string[]).concat(
       (response.headers['set-cookie'] as string | string[] | undefined) ?? [],

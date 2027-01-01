@@ -9,7 +9,7 @@ import {
   apiCancelGameApplication,
   apiGetMyGameApplication,
   type ApplicationStatus,
-  type GameApplication,
+  type PlayerApplication,
 } from '@/lib/api';
 import { APPLICATION_STATUS_COLOR, APPLICATION_STATUS_LABEL } from '@/lib/game-labels';
 
@@ -23,7 +23,7 @@ interface Props {
 export default function GameApplyButton({ gameId, gameSlug, gameStatus, masterId }: Props) {
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
-  const [application, setApplication] = useState<GameApplication | null>(null);
+  const [application, setApplication] = useState<PlayerApplication | null>(null);
   const [checking, setChecking] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');

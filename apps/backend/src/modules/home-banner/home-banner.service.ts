@@ -3,12 +3,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   emptyBannerDocument,
-  legacyBannerToDocument,
   validateBannerDocument,
   type BannerDocument,
 } from './banner-document';
 
-const LEGACY_ID = 'main';
 const MAX_SLIDES = 12;
 
 @Injectable()
@@ -17,7 +15,6 @@ export class HomeBannerService {
 
   /** Опубліковані видимі слайди. Чернетки на сайт не потрапляють. */
   async getPublic() {
-    await this.ensureMigrated();
     const slides = await this.prisma.homeBannerSlide.findMany({
       where: { visible: true, publishedDocument: { not: Prisma.DbNull } },
       orderBy: { sortOrder: 'asc' },
@@ -31,7 +28,6 @@ export class HomeBannerService {
   }
 
   async listAdmin() {
-    await this.ensureMigrated();
     return this.prisma.homeBannerSlide.findMany({
       orderBy: { sortOrder: 'asc' },
       select: {
@@ -42,14 +38,12 @@ export class HomeBannerService {
   }
 
   async getAdmin(id: string) {
-    await this.ensureMigrated();
     const slide = await this.prisma.homeBannerSlide.findUnique({ where: { id } });
     if (!slide) throw new NotFoundException('Банер не знайдено');
     return slide;
   }
 
   async create() {
-    await this.ensureMigrated();
     const count = await this.prisma.homeBannerSlide.count();
     if (count >= MAX_SLIDES) throw new BadRequestException(`Не більше ${MAX_SLIDES} банерів`);
     const last = await this.prisma.homeBannerSlide.aggregate({ _max: { sortOrder: true } });
@@ -113,7 +107,6 @@ export class HomeBannerService {
   }
 
   async reorder(ids: string[]) {
-    await this.ensureMigrated();
     const slides = await this.prisma.homeBannerSlide.findMany({ select: { id: true } });
     if (ids.length !== slides.length || new Set(ids).size !== ids.length || ids.some((id) => !slides.find((slide) => slide.id === id))) {
       throw new BadRequestException('Список порядку має містити всі банери рівно один раз');
@@ -126,25 +119,5 @@ export class HomeBannerService {
     await this.getAdmin(id);
     await this.prisma.homeBannerSlide.delete({ where: { id } });
     return { deleted: true };
-  }
-
-  /** Якщо слайдів ще немає, переносить старий singleton. Сам рядок HomeBanner не видаляється. */
-  private async ensureMigrated() {
-    await this.prisma.$transaction(async (tx) => {
-      const count = await tx.homeBannerSlide.count();
-      if (count > 0) return;
-      const legacy = await tx.homeBanner.findUnique({ where: { id: LEGACY_ID } });
-      if (!legacy) return;
-      const document = legacyBannerToDocument(legacy);
-      await tx.homeBannerSlide.create({
-        data: {
-          sortOrder: 0,
-          visible: legacy.isActive,
-          draftDocument: document as unknown as Prisma.InputJsonValue,
-          publishedDocument: legacy.isActive ? (document as unknown as Prisma.InputJsonValue) : undefined,
-          publishedAt: legacy.isActive ? legacy.updatedAt : undefined,
-        },
-      });
-    });
   }
 }

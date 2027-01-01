@@ -6,6 +6,7 @@ const PLACEHOLDER_SECRETS = [
   'change_me_refresh_secret_min_32_chars',
   'change_me_csrf_secret_min_32_chars',
   'dev-only-csrf-secret-do-not-use-in-production',
+  'dev-only-internal-secret-do-not-use-in-production',
 ];
 
 function productionSecret(value: string, helpers: Joi.CustomHelpers) {
@@ -151,7 +152,24 @@ export const envValidationSchema = Joi.object({
 
   // Rate limiting (global baseline; auth-specific limits — у коді AuthService)
   THROTTLE_TTL: Joi.number().default(60000),
-  THROTTLE_LIMIT: Joi.number().default(100),
+  THROTTLE_LIMIT: Joi.number().default(300),
+
+  // Зв'язок Next.js ↔ backend: той самий секрет мають обидва сервіси
+  INTERNAL_API_SECRET: Joi.string()
+    .min(16)
+    .custom(productionSecret)
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.any().default('dev-only-internal-secret-do-not-use-in-production'),
+    })
+    .messages({
+      'any.required': 'INTERNAL_API_SECRET is required in production',
+      'string.min': 'INTERNAL_API_SECRET must be at least 16 characters (32 in production)',
+      'any.invalid': 'INTERNAL_API_SECRET must not use placeholder values in production',
+    }),
+  // Куди надсилати сигнал «сторінки застаріли». Порожньо = лише термін кешу.
+  FRONTEND_INTERNAL_URL: Joi.string().uri().optional().allow(''),
 
   // CAPTCHA
   CAPTCHA_PROVIDER: Joi.string().valid('none', 'turnstile', 'hcaptcha', 'test').default('none'),

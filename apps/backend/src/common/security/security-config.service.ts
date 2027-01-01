@@ -24,6 +24,7 @@ export class SecurityConfigService {
   readonly cookieDomain?: string;
   readonly allowedOrigins: string[];
   readonly csrfSecret: string;
+  readonly internalApiSecret: string;
   readonly requireEmailVerification: boolean;
   readonly refreshGraceSeconds: number;
 
@@ -50,6 +51,7 @@ export class SecurityConfigService {
     this.allowedOrigins = [...origins];
 
     this.csrfSecret = config.getOrThrow<string>('CSRF_SECRET');
+    this.internalApiSecret = config.getOrThrow<string>('INTERNAL_API_SECRET');
     this.requireEmailVerification =
       config.get<string>('REQUIRE_EMAIL_VERIFICATION', 'false') === 'true';
     this.refreshGraceSeconds = Number(config.get('REFRESH_REUSE_GRACE_SECONDS', 10));

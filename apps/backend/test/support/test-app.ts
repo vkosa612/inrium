@@ -11,6 +11,9 @@ export interface TestContext {
   mail: MailOutbox;
   /** Новий клієнт із власним cookie jar. */
   client(options?: { ip?: string; origin?: string | null }): TestClient;
+  /** Один прохід черги листів про ігри. */
+  sendGameEmails(): Promise<void>;
+  cleanUpGameEmails(): Promise<void>;
   close(): Promise<void>;
   rateLimit: { resetAll(): void };
 }
@@ -41,6 +44,8 @@ export async function createTestApp(envOverrides: Record<string, string> = {}): 
       const { PrismaService } = require('../../src/prisma/prisma.service') as typeof import('../../src/prisma/prisma.service');
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { RateLimitService } = require('../../src/common/security/rate-limit.service') as typeof import('../../src/common/security/rate-limit.service');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { GameEmailsService } = require('../../src/modules/notifications/game-emails.service') as typeof import('../../src/modules/notifications/game-emails.service');
 
       const mail = new MailOutbox();
       testing.Test.createTestingModule({ imports: [AppModule] })
@@ -65,6 +70,8 @@ export async function createTestApp(envOverrides: Record<string, string> = {}): 
             mail,
             rateLimit,
             client: (options) => new TestClient(app, options),
+            sendGameEmails: () => app.get(GameEmailsService).runOnce(),
+            cleanUpGameEmails: () => app.get(GameEmailsService).cleanUp(),
             close: () => app.close(),
           };
           resolve();

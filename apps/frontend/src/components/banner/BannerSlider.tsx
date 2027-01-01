@@ -3,14 +3,14 @@
 import { useEffect, useState } from 'react';
 import BannerCanvas from '@/components/banner/BannerCanvas';
 import EditorialHero, { type HeroMedia } from '@/components/banner/EditorialHero';
-import type { ContentItem } from '@/lib/api';
+import type { ContentCardItem } from '@/lib/api';
 import { BANNER_BREAKPOINTS, isSparseBannerDocument, type BannerDocument } from '@/lib/banner-document';
 
 export default function BannerSlider({
   slides, rail = [], media,
 }: {
   slides: { id: string; document: BannerDocument }[];
-  rail?: ContentItem[];
+  rail?: ContentCardItem[];
   media?: HeroMedia | null;
 }) {
   const [index, setIndex] = useState(0);

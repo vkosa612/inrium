@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import ReportButton from '@/components/ReportButton';
 import { apiGetPublicUser, resolveMediaUrl } from '@/lib/api';
 import { roleLabel } from '@/lib/labels';
+import { orNotFound } from '@/lib/or-not-found';
 
-export const dynamic = 'force-dynamic';
+// Готова сторінка створюється при першому відкритті й живе до зміни даних (або 60 с).
+export const revalidate = 60;
+export const generateStaticParams = () => [];
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -24,12 +28,7 @@ interface Props {
 export default async function PublicUserPage({ params }: Props) {
   const { id } = await params;
 
-  let user;
-  try {
-    user = await apiGetPublicUser(id);
-  } catch {
-    notFound();
-  }
+  const user = await orNotFound(apiGetPublicUser(id));
 
   const avatarSrc = resolveMediaUrl(user.avatarUrl);
 
@@ -69,8 +68,11 @@ export default async function PublicUserPage({ params }: Props) {
           <p style={{ fontSize: 15, lineHeight: 1.7, color: 'var(--text-dim)', margin: 0 }}>{user.bio}</p>
         )}
         <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 24 }}>
-          На платформі з {new Date(user.createdAt).toLocaleDateString('uk-UA')}
+          На платформі з {formatKyivDate(user.createdAt, '2-digit')}
         </p>
+        <div style={{ marginTop: 24 }}>
+          <ReportButton targetType="USER" targetId={id} ownerId={id} />
+        </div>
       </main>
       <Footer />
     </>

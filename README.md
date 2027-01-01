@@ -197,7 +197,17 @@ pnpm docker:up      # docker compose up --build
 pnpm docker:down    # docker compose down
 pnpm dev            # локальний dev (backend + frontend)
 pnpm build          # збірка всіх workspace
+pnpm api:types      # оновити опис API та типи сайту (після зміни запиту чи відповіді)
 ```
+
+### Типи API
+
+Типи запитів і відповідей на сайті не пишуться руками. Джерело — класи `*Dto` на сервері:
+
+1. Змініть клас у `apps/backend/src/modules/*/dto` (контролер повертає `Promise<XDto>`, тож забуте поле не збереться).
+2. Запустіть `pnpm api:types`: оновляться `apps/backend/openapi.json` і `apps/frontend/src/lib/api-schema.ts`. Закомітьте обидва.
+
+CI перевіряє, що ці файли свіжі, а тести сервера звіряють кожну успішну відповідь з описом.
 
 ## Prisma scripts (backend workspace)
 
@@ -244,7 +254,7 @@ inrium/
 │           └── lib/
 │               └── api.ts             # API helpers
 ├── packages/
-│   └── shared/                        # Спільні типи (@inrium/shared)
+│   └── shared/                        # Спільний код (@inrium/shared): час ігор
 ├── docker/
 │   ├── backend.Dockerfile
 │   ├── frontend.Dockerfile

@@ -5,21 +5,12 @@ import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AdminRouteShell from '@/components/admin/AdminRouteShell';
-import { apiFetchAuth } from '@/lib/api';
+import { apiFetchAuth, type HomePageBlock } from '@/lib/api';
 import { formatApiError } from '@/lib/formatApiError';
 import { homeBlockTypeLabel } from '@/lib/labels';
 
-interface HomeBlock {
-  id: string;
-  type: string;
-  title: string;
-  subtitle: string | null;
-  position: number;
-  enabled: boolean;
-}
-
 function AdminHomeBlocksContent() {
-  const [blocks, setBlocks] = useState<HomeBlock[]>([]);
+  const [blocks, setBlocks] = useState<HomePageBlock[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
@@ -28,7 +19,7 @@ function AdminHomeBlocksContent() {
     setLoading(true);
     setError('');
     try {
-      setBlocks(await apiFetchAuth<HomeBlock[]>('/home-blocks/admin/list'));
+      setBlocks(await apiFetchAuth<HomePageBlock[]>('/home-blocks/admin/list'));
     } catch (e) {
       setError(formatApiError(e));
       setBlocks([]);
@@ -41,7 +32,7 @@ function AdminHomeBlocksContent() {
     void load();
   }, [load]);
 
-  async function toggleEnabled(block: HomeBlock) {
+  async function toggleEnabled(block: HomePageBlock) {
     setSaving(block.id);
     try {
       await apiFetchAuth(`/home-blocks/${block.id}`, {
@@ -100,7 +91,7 @@ function AdminHomeBlocksContent() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {blocks.filter((block) => block.type !== 'KITS' && block.type !== 'HERO').map((block) => (
+            {blocks.map((block) => (
               <div
                 key={block.id}
                 style={{

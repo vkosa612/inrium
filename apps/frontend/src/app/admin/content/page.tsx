@@ -2,13 +2,14 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { formatKyivDate } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AdminRouteShell from '@/components/admin/AdminRouteShell';
 import {
   apiGetAdminContentList,
   apiDeleteContent,
-  type ContentItemAdmin,
+  type ContentRowAdmin,
   type ContentType,
   type ContentStatus,
 } from '@/lib/api';
@@ -17,16 +18,12 @@ import { formatApiError } from '@/lib/formatApiError';
 const TYPE_LABEL: Record<ContentType, string> = {
   NEWS: 'Новини',
   ARTICLE: 'Стаття',
-  GAME_SYSTEM: 'Ігрова система',
-  KIT: 'Набір',
   HELP_PAGE: 'Довідка',
 };
 
 const TYPE_COLOR: Record<ContentType, string> = {
   NEWS: '#f59e0b',
   ARTICLE: '#ec4899',
-  GAME_SYSTEM: '#22d3ee',
-  KIT: '#10b981',
   HELP_PAGE: '#f97316',
 };
 
@@ -41,14 +38,6 @@ const STATUS_LABEL: Record<ContentStatus, string> = {
   PUBLISHED: 'Опубліковано',
   ARCHIVED: 'Архів',
 };
-
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('uk-UA', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
 
 function Badge({ label, color }: { label: string; color: string }) {
   return (
@@ -70,7 +59,7 @@ function Badge({ label, color }: { label: string; color: string }) {
 }
 
 function AdminContentContent() {
-  const [items, setItems] = useState<ContentItemAdmin[]>([]);
+  const [items, setItems] = useState<ContentRowAdmin[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -345,7 +334,7 @@ function AdminContentContent() {
                         {item.author?.displayName ?? '—'}
                       </td>
                       <td style={{ padding: '12px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                        {formatDate(item.updatedAt)}
+                        {formatKyivDate(item.updatedAt, 'short')}
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         <div style={{ display: 'flex', gap: 8 }}>

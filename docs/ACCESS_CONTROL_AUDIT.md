@@ -21,7 +21,9 @@
 | `/api/users/:id` | Public safe fields; ACTIVE only |
 | `/api/users`, role patch | ADMIN only |
 | CMS (content/systems/blocks) | ADMIN/EDITOR |
-| Communities admin | ADMIN only |
+| Communities: створення, назва, адреса, приховування, видалення, призначення адмінів спільноти, розгляд нових спільнот | ADMIN only |
+| Community: заявки, учасники, опис, обкладинка, зняття тега | Адмін саме цієї спільноти (`CommunityMember.isAdmin`) або ADMIN; роль на сайті не змінюється, доступу до `/admin` немає |
+| Тег спільноти на грі чи статті | Власник матеріалу, який є учасником; редактор або ADMIN у чужому матеріалі може лише залишити чи зняти |
 | Upload image | ADMIN/EDITOR; GM cover — через owned game |
 
 ## Перевірені сценарії

@@ -67,4 +67,9 @@ export class CreateContentDto extends CoverFocusDto {
   @IsOptional()
   @IsString()
   categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Спільнота, у якій автор є учасником (лише для статей); порожній рядок знімає тег' })
+  @IsOptional()
+  @IsString()
+  communityId?: string;
 }

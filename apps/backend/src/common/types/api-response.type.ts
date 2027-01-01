@@ -15,15 +15,3 @@ export interface ApiErrorResponse {
   requestId?: string;
   timestamp: string;
 }
-
-export interface PaginationMeta {
-  page: number;
-  take: number;
-  totalItems: number;
-  totalPages: number;
-}
-
-export interface PaginatedData<T> {
-  items: T[];
-  pagination: PaginationMeta;
-}

@@ -75,6 +75,12 @@ jobs:
       - name: Build backend
         run: pnpm --filter @inrium/backend build
 
+      - name: API description and site types are up to date (fix with `pnpm api:types`)
+        run: |
+          pnpm --filter @inrium/backend openapi:export
+          pnpm --filter @inrium/frontend api:types
+          git diff --exit-code -- apps/backend/openapi.json apps/frontend/src/lib/api-schema.ts
+
       - name: Build ops scripts
         run: pnpm --filter @inrium/backend build:scripts
 
@@ -174,6 +180,7 @@ jobs:
             echo "JWT_ACCESS_SECRET=$(rnd)$(rnd)"
             echo "JWT_REFRESH_SECRET=$(rnd)$(rnd)"
             echo "CSRF_SECRET=$(rnd)$(rnd)"
+            echo "INTERNAL_API_SECRET=$(rnd)$(rnd)"
             echo "TRUSTED_PROXY_HOPS=1"
             echo "FRONTEND_PORT=${E2E_PORT}"
           } > .env

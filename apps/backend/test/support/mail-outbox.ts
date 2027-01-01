@@ -1,3 +1,5 @@
+import type { DeliveryResult, MailMessage } from '../../src/modules/email/email.service';
+
 export interface OutboxMessage {
   kind: 'verification' | 'password-reset' | 'account-exists';
   to: string;
@@ -17,6 +19,21 @@ export class MailOutbox {
     return true;
   }
 
+  getSiteUrl(): string {
+    return 'https://inrium.example';
+  }
+
+  /** Листи про ігри. */
+  readonly game: MailMessage[] = [];
+  /** Відповідь замість «надіслано»; функція дозволяє щось зробити посеред відправлення. */
+  onDeliver: (message: MailMessage) => DeliveryResult | Promise<DeliveryResult> = () => ({ status: 'SENT' });
+
+  async deliver(message: MailMessage): Promise<DeliveryResult> {
+    const result = await this.onDeliver(message);
+    if (result.status === 'SENT') this.game.push(message);
+    return result;
+  }
+
   async sendVerificationEmail(to: string, token: string): Promise<void> {
     this.messages.push({ kind: 'verification', to, token });
   }
@@ -31,6 +48,8 @@ export class MailOutbox {
 
   clear(): void {
     this.messages.length = 0;
+    this.game.length = 0;
+    this.onDeliver = () => ({ status: 'SENT' });
   }
 
   last(kind: OutboxMessage['kind'], to?: string): OutboxMessage | undefined {

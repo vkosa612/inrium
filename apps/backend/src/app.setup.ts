@@ -6,12 +6,13 @@ import { ConsoleLogger, Logger, ValidationPipe } from '@nestjs/common';
 import type { LoggerService } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import { randomUUID } from 'crypto';
 import { existsSync, mkdirSync } from 'fs';
 import type { IncomingMessage } from 'http';
 import { join } from 'path';
 import { API_PREFIX, SWAGGER_PATH } from './common/constants';
+import { createOpenApiDocument } from './openapi';
 import { ACCESS_COOKIE, REQUEST_ID_HEADER } from './common/security/security.constants';
 import { SecurityConfigService } from './common/security/security-config.service';
 
@@ -171,14 +172,6 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
 
   // ── Swagger (SWAGGER_ENABLED=false за замовчуванням у production) ────────
   if (swaggerEnabled) {
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('INRIUM API')
-      .setDescription('INRIUM — платформа для настільних рольових ігор')
-      .setVersion('0.1.0')
-      .addCookieAuth(ACCESS_COOKIE)
-      .build();
-
-    const document = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup(SWAGGER_PATH, app, document);
+    SwaggerModule.setup(SWAGGER_PATH, app, createOpenApiDocument(app));
   }
 }

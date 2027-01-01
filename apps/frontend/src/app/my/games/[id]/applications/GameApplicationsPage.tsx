@@ -9,7 +9,7 @@ interface Props {
 
 export default function GameApplicationsPage({ gameId }: Props) {
   return (
-    <ProtectedRouteShell requirement="GAME_MASTER_OR_ADMIN">
+    <ProtectedRouteShell requirement="AUTH">
       <GameApplicationsPageClient gameId={gameId} />
     </ProtectedRouteShell>
   );

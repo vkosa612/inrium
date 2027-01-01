@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --parallel -r run dev",
     "build": "pnpm -r run build",
+    "api:types": "pnpm --filter @inrium/shared build && pnpm --filter @inrium/backend build && pnpm --filter @inrium/backend openapi:export && pnpm --filter @inrium/frontend api:types",
     "lint": "pnpm -r run lint",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
     "docker:up": "docker compose up --build",

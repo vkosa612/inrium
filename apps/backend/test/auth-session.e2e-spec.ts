@@ -230,7 +230,7 @@ describe('Auth: HttpOnly cookie-сесії, ротація refresh, відкли
       expect((await client.get('/api/auth/me')).status).toBe(401);
       expect((await client.post('/api/auth/refresh')).status).toBe(401);
       const relogin = await ctx.client().post('/api/auth/login', { email: user.email, password: TEST_PASSWORD });
-      expect(relogin.status).toBe(401);
+      expect(relogin.status).toBe(403);
     });
 
     it('видалення акаунта скасовує доступ і прибирає сесії', async () => {

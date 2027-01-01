@@ -12,6 +12,7 @@ import { join } from 'path';
 import { pipeline } from 'stream/promises';
 import type { MultipartFile } from '@fastify/multipart';
 import { isReasonableSize, matchesMagic, readImageSize } from './image-validation';
+import type { UploadedImageDto } from './dto/uploaded-image.dto';
 
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const EXT_BY_MIME: Record<string, string> = {
@@ -20,13 +21,6 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/webp': '.webp',
 };
 const MAX_BYTES = 5 * 1024 * 1024;
-
-export interface UploadImageResult {
-  url: string;
-  filename: string;
-  mimeType: string;
-  size: number;
-}
 
 /**
  * Локальне сховище зображень. Інтерфейс навмисно мінімальний (`saveImage`), щоб за потреби
@@ -44,7 +38,7 @@ export class UploadsService {
     this.ensureDir(this.uploadsRoot);
   }
 
-  async saveImage(file: MultipartFile): Promise<UploadImageResult> {
+  async saveImage(file: MultipartFile): Promise<UploadedImageDto> {
     const mimeType = file.mimetype?.toLowerCase() ?? '';
     if (!ALLOWED_MIME.has(mimeType)) {
       throw new UnsupportedMediaTypeException('Дозволені лише JPG, PNG або WebP');

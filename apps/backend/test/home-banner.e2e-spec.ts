@@ -1,5 +1,5 @@
 import { UserRole } from '@prisma/client';
-import { emptyBannerDocument, legacyBannerToDocument } from '../src/modules/home-banner/banner-document';
+import { emptyBannerDocument } from '../src/modules/home-banner/banner-document';
 import { createLoggedInUser, resetDatabase } from './support/factories';
 import { createTestApp, TestContext } from './support/test-app';
 import type { TestClient } from './support/test-client';
@@ -60,19 +60,14 @@ describe('Слайди банера (/api/home-banner)', () => {
     expect((await editor.put(`/api/home-banner/admin/${id}/draft`, { document: badColor })).status).toBe(400);
   });
 
-  it('переносить старий банер і не видаляє початковий рядок', async () => {
-    await ctx.prisma.homeBanner.create({
-      data: { id: 'main', isActive: true, title: 'Старий банер', imageUrl: null },
-    });
-    const slides = (await ctx.client().get('/api/home-banner')).data<{ document: { elements: { text?: string }[] } }[]>();
-    expect(slides[0].document.elements.some((element) => element.text === 'Старий банер')).toBe(true);
-    expect(await ctx.prisma.homeBanner.count()).toBe(1);
-    expect(legacyBannerToDocument({
-      imageUrl: null, coverPositionX: 0.5, coverPositionY: 0.5, coverScale: 1,
-      mobileImageUrl: null, mobileCoverPositionX: 0.5, mobileCoverPositionY: 0.5, mobileCoverScale: 1,
-      badge: null, title: 'Старий банер', description: null,
-      primaryButtonText: null, primaryButtonUrl: null, secondaryButtonText: null, secondaryButtonUrl: null,
-    }).documentVersion).toBe(1);
+  it('після видалення останнього слайда банер лишається порожнім', async () => {
+    const id = (await editor.post('/api/home-banner/admin', {})).data<{ id: string }>().id;
+    expect((await editor.post(`/api/home-banner/admin/${id}/publish`, {})).status).toBe(201);
+    expect((await ctx.client().get('/api/home-banner')).data()).toHaveLength(1);
+
+    expect((await editor.delete(`/api/home-banner/admin/${id}`)).status).toBe(200);
+    expect((await ctx.client().get('/api/home-banner')).data()).toEqual([]);
+    expect((await editor.get('/api/home-banner/admin')).data()).toEqual([]);
   });
 
   it('гравець не може створити слайд', async () => {

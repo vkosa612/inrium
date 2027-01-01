@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
 import StaticInfoPage from '@/components/StaticInfoPage';
 
-export const dynamic = 'force-dynamic';
-
 export const metadata: Metadata = {  title: 'Про нас — INRIUM',
   description: 'INRIUM — self-hosted платформа для настільних рольових ігор.',
 };

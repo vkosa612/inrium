@@ -3,10 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { formatKyivDate, formatKyivDateTime } from '@inrium/shared';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import GameEmailsSetting from '@/components/GameEmailsSetting';
+import VisitorTime from '@/components/VisitorTime';
 import ImageUpload from '@/components/ImageUpload';
 import { useAuth } from '@/context/AuthContext';
+import AccountDeletionWarning from '@/components/AccountDeletionWarning';
 import {
   apiChangePassword,
   apiDeleteMyAccount,
@@ -20,7 +24,7 @@ import {
   type BookmarkItem,
   type MyGameApplication,
 } from '@/lib/api';
-import { APPLICATION_STATUS_COLOR, APPLICATION_STATUS_LABEL, formatGameDate } from '@/lib/game-labels';
+import { APPLICATION_STATUS_COLOR, APPLICATION_STATUS_LABEL } from '@/lib/game-labels';
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: 'Адміністратор',
@@ -40,7 +44,6 @@ const TYPE_LABEL: Record<string, string> = {
   CONTENT: 'Матеріал',
   HELP: 'Довідка',
   SYSTEM: 'Система',
-  KIT: 'Набір',
 };
 
 const inputStyle = {
@@ -215,7 +218,7 @@ export default function ProfilePageClient() {
 
   const avatarSrc = resolveMediaUrl(user.avatarUrl);
   const joinedDate = user.createdAt
-    ? new Date(user.createdAt).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? formatKyivDate(user.createdAt)
     : '—';
 
   return (
@@ -292,6 +295,8 @@ export default function ProfilePageClient() {
             </form>
           </section>
 
+          <GameEmailsSetting enabled={user.gameEmailsEnabled ?? true} />
+
           {/* Change password */}
           <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 16, padding: '24px 28px', marginBottom: 20 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', marginBottom: 20 }}>Зміна пароля</h3>
@@ -343,12 +348,19 @@ export default function ProfilePageClient() {
                   const color = APPLICATION_STATUS_COLOR[app.status] ?? '#6b7280';
                   return (
                     <li key={app.id} style={{ padding: '12px 14px', borderRadius: 10, border: '1px solid var(--border)' }}>
-                      <Link href={`/games/${app.game.slug}`} style={{ fontWeight: 600, color: 'var(--text)', textDecoration: 'none', fontSize: 14 }}>
-                        {app.game.title}
-                      </Link>
+                      {app.game.status === 'CANCELLED' ? (
+                        <span style={{ fontWeight: 600, color: 'var(--text)', fontSize: 14 }}>{app.game.title} (гру скасовано)</span>
+                      ) : (
+                        <Link href={`/games/${app.game.slug}`} style={{ fontWeight: 600, color: 'var(--text)', textDecoration: 'none', fontSize: 14 }}>
+                          {app.game.title}
+                        </Link>
+                      )}
                       <div style={{ display: 'flex', gap: 10, marginTop: 6, flexWrap: 'wrap', fontSize: 12, color: 'var(--text-muted)' }}>
                         <span style={{ color, fontWeight: 600 }}>{APPLICATION_STATUS_LABEL[app.status]}</span>
-                        <span>{formatGameDate(app.game.startsAt)}</span>
+                        <div>
+                          {formatKyivDateTime(app.game.startsAt)}
+                          <VisitorTime value={app.game.startsAt} />
+                        </div>
                       </div>
                     </li>
                   );
@@ -416,8 +428,10 @@ export default function ProfilePageClient() {
           }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--danger)', marginBottom: 8 }}>Видалення акаунта</h3>
             <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 20, lineHeight: 1.6 }}>
-              Ця дія повністю видалить ваш акаунт і пов&apos;язані персональні дані. Відновити акаунт буде неможливо.
+              Ваше ім&apos;я, пошта та інші персональні дані буде стерто, відновити акаунт неможливо. Завершені ігри
+              залишаться на сайті з підписом «Видалений користувач».
             </p>
+            <AccountDeletionWarning />
             <form onSubmit={(e) => void handleDeleteAccount(e)} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>
                 <label style={labelStyle}>Поточний пароль</label>

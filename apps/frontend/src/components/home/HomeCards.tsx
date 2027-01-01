@@ -1,32 +1,19 @@
 import Link from 'next/link';
+import { formatKyivDate, formatKyivDateTime } from '@inrium/shared';
 import Avatar from '@/components/Avatar';
 import CoverImage from '@/components/CoverImage';
 import Icon from '@/components/Icon';
-import { resolveMediaUrl, type Community, type ContentItem, type GameListItem, type GameSystem } from '@/lib/api';
+import { resolveMediaUrl, type CommunityCardItem, type ContentCardItem, type GameCardItem, type SystemCardItem } from '@/lib/api';
 import { coverFocusFromEntity } from '@/lib/cover-focus';
 import { recruitmentStatusLabel } from '@/lib/game-labels';
+import { markdownToText } from '@/lib/markdown-text';
 
 const TYPE_LABEL: Record<string, string> = {
-  NEWS: 'Новини', ARTICLE: 'Стаття', GAME_SYSTEM: 'Ігрова система', KIT: 'Матеріал', HELP_PAGE: 'Довідка',
+  NEWS: 'Новини', ARTICLE: 'Стаття', HELP_PAGE: 'Довідка',
 };
 
 /** Більше місць — лише числом, щоб позначки не розпирали картку. */
 const MAX_SEAT_MARKS = 8;
-
-export function formatCardDate(value: string | null): string {
-  if (!value) return '';
-  return new Date(value).toLocaleDateString('uk-UA', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Kyiv',
-  });
-}
-
-/** Дата й час початку гри за київським часом (сервер у Docker працює в UTC). */
-export function formatGameStart(value: string): string {
-  const date = new Date(value);
-  const day = date.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Kyiv' });
-  const time = date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
-  return `${day}, ${time}`;
-}
 
 function CardMedia({ url, entity }: { url: string | null | undefined; entity: Parameters<typeof coverFocusFromEntity>[0] }) {
   const src = resolveMediaUrl(url);
@@ -51,14 +38,16 @@ function Seats({ taken, total }: { taken: number; total: number | null }) {
   );
 }
 
-export function GameCard({ game }: { game: GameListItem }) {
+export function GameCard({ game }: { game: GameCardItem }) {
   return (
     <article className="home-card home-card--game">
       <CardMedia url={game.coverImageUrl} entity={game} />
       {game.gameSystem && <div className="home-card__band">{game.gameSystem.title}</div>}
       <div className="home-card__body">
         <div className="home-card__head">
-          {game.startsAt && <time dateTime={game.startsAt} className="home-card__date">{formatGameStart(game.startsAt)}</time>}
+          {game.startsAt
+            ? <time dateTime={game.startsAt} className="home-card__date">{formatKyivDateTime(game.startsAt)}</time>
+            : <span className="home-card__date">{formatKyivDateTime(null)}</span>}
           <h3 className="home-card__title">{game.title}</h3>
         </div>
         <div className="home-card__meta">
@@ -80,7 +69,7 @@ export function GameCard({ game }: { game: GameListItem }) {
   );
 }
 
-export function ContentCard({ item }: { item: ContentItem }) {
+export function ContentCard({ item }: { item: ContentCardItem }) {
   return (
     <article className="home-card">
       <CardMedia url={item.coverImageUrl} entity={item} />
@@ -91,14 +80,14 @@ export function ContentCard({ item }: { item: ContentItem }) {
         </h3>
         {item.excerpt && <p className="home-card__text line-clamp-2">{item.excerpt}</p>}
         <div className="home-card__note">
-          {[formatCardDate(item.publishedAt ?? item.createdAt), item.author?.displayName].filter(Boolean).join(' · ')}
+          {[formatKyivDate(item.publishedAt ?? item.createdAt, 'short'), item.author?.displayName].filter(Boolean).join(' · ')}
         </div>
       </div>
     </article>
   );
 }
 
-export function SystemCard({ system }: { system: GameSystem }) {
+export function SystemCard({ system }: { system: SystemCardItem }) {
   return (
     <article className="home-card">
       <CardMedia url={system.imageUrl} entity={system} />
@@ -122,7 +111,7 @@ const FEED_LABEL: Record<string, string> = {
 };
 
 /** Рядок портальної стрічки: тип, заголовок, дата. Лише поля з API. */
-export function FeedItem({ item }: { item: ContentItem }) {
+export function FeedItem({ item }: { item: ContentCardItem }) {
   const src = resolveMediaUrl(item.coverImageUrl);
   return (
     <Link href={`/content/${item.slug}`} className="home-feed__item">
@@ -134,14 +123,14 @@ export function FeedItem({ item }: { item: ContentItem }) {
         <span className="home-feed__title">{item.title}</span>
         {item.excerpt && <span className="home-feed__excerpt line-clamp-2">{item.excerpt}</span>}
         <span className="home-feed__meta">
-          {[formatCardDate(item.publishedAt ?? item.createdAt), item.author?.displayName].filter(Boolean).join(' · ')}
+          {[formatKyivDate(item.publishedAt ?? item.createdAt, 'short'), item.author?.displayName].filter(Boolean).join(' · ')}
         </span>
       </span>
     </Link>
   );
 }
 
-export function CommunityCard({ community }: { community: Pick<Community, 'name' | 'slug' | 'description' | 'coverImageUrl' | 'coverPositionX' | 'coverPositionY' | 'coverScale'> }) {
+export function CommunityCard({ community }: { community: CommunityCardItem }) {
   return (
     <article className="home-card">
       <CardMedia url={community.coverImageUrl} entity={community} />
@@ -149,14 +138,14 @@ export function CommunityCard({ community }: { community: Pick<Community, 'name'
         <Link href={`/communities/${community.slug}`} className="home-card__link">{community.name}</Link>
       </h3>
       <div className="home-card__body">
-        {community.description && <p className="home-card__text line-clamp-3">{community.description}</p>}
+        {community.description && <p className="home-card__text line-clamp-3">{markdownToText(community.description)}</p>}
       </div>
     </article>
   );
 }
 
 /** Рядок списку новин/статей/довідки. */
-export function ListItem({ href, title, note, image }: { href: string; title: string; note?: string | null; image?: ContentItem }) {
+export function ListItem({ href, title, note, image }: { href: string; title: string; note?: string | null; image?: ContentCardItem }) {
   const src = resolveMediaUrl(image?.coverImageUrl);
   return (
     <Link href={href} className="home-list__item">

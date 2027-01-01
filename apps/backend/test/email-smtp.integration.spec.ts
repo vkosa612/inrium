@@ -91,6 +91,15 @@ describeMailpit('EmailService → реальний SMTP (Mailpit)', () => {
     expect(body.Text).not.toMatch(/token=/);
   });
 
+  it('черга: лист надіслано зі сталим Message-ID', async () => {
+    const to = `queue-${Date.now()}@example.test`;
+    await expect(service.deliver({ to, subject: 'Гра', text: 'текст', html: '<p>текст</p>' }, 'delivery-1'))
+      .resolves.toEqual({ status: 'SENT' });
+    const { ID } = await waitForMessage(to);
+    const { MessageID } = (await (await fetch(`${API}/api/v1/message/${ID}`)).json()) as { MessageID: string };
+    expect(MessageID).toBe('delivery-1@inrium.example');
+  });
+
   it('екранує HTML у посиланні', async () => {
     const to = `xss-${Date.now()}@example.test`;
     await service.sendVerificationEmail(to, '"><script>alert(1)</script>');
@@ -107,6 +116,16 @@ describe('EmailService: відмова SMTP не ламає запит', () => {
       configFor({ NODE_ENV: 'test', SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_FROM: 'a@b.test', SITE_URL: 'https://x.example' }),
     );
     await expect(service.sendMail({ to: 'a@b.test', subject: 's', text: 't', html: '<p>t</p>' })).resolves.toBe(false);
+  });
+
+  it('черга: недоступний сервер — це повтор, а не втрачений лист', async () => {
+    const service = new EmailService(
+      configFor({ NODE_ENV: 'test', SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_FROM: 'a@b.test', SITE_URL: 'https://x.example' }),
+    );
+    await expect(service.deliver({ to: 'a@b.test', subject: 's', text: 't', html: 'h' }, 'id')).resolves.toMatchObject({
+      status: 'RETRY',
+      serverDown: true,
+    });
   });
 
   it('повертає false, якщо SMTP не налаштований', async () => {
